@@ -3,4 +3,8 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
-# 不要排除 examples/output/，那是示例输出，需随包提交
+# 排除提交用的中间产物（不随仓库）
+*.zip
+trace_*.jsonl
+playground-arm.zip
+# 不要排除 examples/output/ 里的文本示例（svg/json），那是随包提交的
