@@ -1,0 +1,35 @@
+{
+  "case_id": "demo",
+  "title": "示例：图形摘要（示意，非正式案例）",
+  "panels": [
+    { "id": "question", "title": "问题" },
+    { "id": "method", "title": "方法" },
+    { "id": "result", "title": "结果" },
+    { "id": "conclusion", "title": "结论" }
+  ],
+  "entities": [
+    { "id": "q1", "label": "海雾预报难题", "panel": "question", "index": 0,
+      "source": { "file": "示例材料.md", "locator": "第1段", "quote": "海雾预报准确率低" } },
+    { "id": "m1", "label": "AI 建模方法", "panel": "method", "index": 0,
+      "source": { "file": "示例材料.md", "locator": "第2段", "quote": "采用深度学习建模" } },
+    { "id": "r1", "label": "准确率提升", "panel": "result", "index": 0,
+      "source": { "file": "示例材料.md", "locator": "第3段", "quote": "准确率显著提升" } },
+    { "id": "c1", "label": "可业务化应用", "panel": "conclusion", "index": 0,
+      "source": { "file": "示例材料.md", "locator": "第4段", "quote": "具备业务化前景" } }
+  ],
+  "relations": [
+    { "id": "r1", "from": "q1", "to": "m1",
+      "source": { "file": "示例材料.md", "locator": "第2段", "quote": "针对该难题采用深度学习建模" } },
+    { "id": "r2", "from": "m1", "to": "r1",
+      "source": { "file": "示例材料.md", "locator": "第3段", "quote": "模型使准确率显著提升" } },
+    { "id": "r3", "from": "r1", "to": "c1",
+      "source": { "file": "示例材料.md", "locator": "第4段", "quote": "具备业务化前景" } }
+  ],
+  "uncertainties": [],
+  "human_review_items": [],
+  "change_log": [
+    { "step": 1, "action": "抽取四要素", "reason": "从示例材料获取内容" },
+    { "step": 2, "action": "构建图形摘要", "reason": "保证结构" },
+    { "step": 3, "action": "回读核对", "reason": "证明可核验" }
+  ]
+}

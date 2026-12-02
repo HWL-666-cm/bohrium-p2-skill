@@ -1,0 +1,97 @@
+{
+ "sprw-li/graphical-abstract-skill": {
+  "star": 0,
+  "desc": "Graphical Abstract Skill for the Bohrium 科研绘图 challenge: deterministic, source-traceable single-page scientific figures (editable SVG + PNG/PDF) with an evidence ledger and nine validation gates",
+  "updated": "2026-11-22"
+ },
+ "zzrdctddn/bohrium-p2-09-template": {
+  "star": 0,
+  "desc": "Bohrium 第二期：学术 PPT 模板与格式适配 Skill（TFA）",
+  "updated": "2026-11-30"
+ },
+ "zzrdctddn/bohrium-p2-07-ppt-edit": {
+  "star": 0,
+  "desc": "Bohrium 第二期：学术 PPT 生成与编辑 Skill（APGE）",
+  "updated": "2026-11-30"
+ },
+ "zzrdctddn/bohrium-p2-06-paper-to-ppt": {
+  "star": 0,
+  "desc": "Bohrium 第二期：论文转学术 PPT Skill（P2P）",
+  "updated": "2026-11-30"
+ },
+ "Faker-Yu/scientific-figure-design": {
+  "star": 6,
+  "desc": "Agent skill and CLI for scientific figures, editable SVG/PDF, and native Visio preview",
+  "updated": "2026-12-02"
+ },
+ "wwwwwwall/sci-paper-figure": {
+  "star": 0,
+  "desc": "Publication-grade, zero-AI-flavor scientific paper figure engine & Agent Skill: editable SVG/PDF, 3D Phong hybrid renderer, 61 canonical chip/ML modules & 11-gate empirical linter (Nature/Science/IEEE/ICLR).",
+  "updated": "2026-11-29"
+ },
+ "lgwrightlab/schematic-figure": {
+  "star": 225,
+  "desc": "Skill for AI agents that draws publication-quality scientific schematic figures as vector code",
+  "updated": "2026-12-02"
+ },
+ "RiceAI88/shushu-research-skills": {
+  "star": 4,
+  "desc": "科研鼠鼠 · Skills 导航站 — 面向大学生和研究生的科研 Agent Skills 排行榜，按专业与任务发现文献检索、论文写作、科研绘图与实验复现工具。",
+  "updated": "2026-11-30"
+ },
+ "qingyulzx/pku-efficiency3-skills": {
+  "star": 0,
+  "desc": "PKU 学术效率第三期 · 科研绘图与学术PPT Agent Skill 集（9 个 Skill：SVG 可编辑图源 + python-pptx 模板适配 + 证据映射）",
+  "updated": "2026-11-20"
+ },
+ "axjing/sciplotting": {
+  "star": 1,
+  "desc": "全场景顶刊科研绘图 Agent Skill,完整覆盖 6 大类科研配图，提供标准化配色、排版规范、代码生成与合规校验能力，原生适配 Nature / Science / Cell 等顶刊投稿要求，可一键安装到所有主流 Coding Agent。",
+  "updated": "2026-12-02"
+ },
+ "DongFFF/research-workflow-skills": {
+  "star": 0,
+  "desc": "Agent skills for publication figures, Zotero-linked Word references, and research grant proposals. 科研绘图、文献管理与课题申报工作流。",
+  "updated": "2026-10-29"
+ },
+ "ttttmh0215/research-diagram-studio": {
+  "star": 2,
+  "desc": "An Agent Skill for scientific flowcharts, method and architecture diagrams: visual styles, two-stage visual review, transparent assets and editable PPT assembly. 科研绘图 Skill。",
+  "updated": "2026-11-13"
+ },
+ "hgylabs/grill-my-thesis": {
+  "star": 1,
+  "desc": "MBA 硕士论文全流程 Agent Skills：grill 式选题拷问 → 开题辅导 → 写作一条龙（大纲/文献综述/研究设计/数据分析/科研绘图/参考文献）。Works with Claude Code / Codex / OpenClaw / any SKILL.md agent.",
+  "updated": "2026-10-26"
+ },
+ "lxwang98/sci-figure-preset": {
+  "star": 1,
+  "desc": "科研绘图模式 · DSH Agent 预设（整合 16 个科研绘图 Skill）",
+  "updated": "2026-11-21"
+ },
+ "wangsibo-cyber/originpro-codex-toolkit": {
+  "star": 4,
+  "desc": "Windows OriginPro + Codex 科研绘图：Skill、Agent 规则、官方资料离线下载器与配置工具",
+  "updated": "2026-11-30"
+ },
+ "gxCaesar/open-research-skills": {
+  "star": 72,
+  "desc": "从选题到可复现发布：十个可独立安装的科研 agent skill —— 顶会/期刊论文、科研绘图、基金 proposal 撰写、方法迭代到 SOTA、冷审与代码数据发布。Ten installable agent skills for research: scientific figures, conference and journal manuscripts, research funding proposals, method development, cold review and artifact release.",
+  "updated": "2026-12-01"
+ },
+ "jsChen-biostat/math-modelCN": {
+  "star": 66,
+  "desc": "数学建模资源，包含辅助建模、数据预处理、编程、论文写作、降aigc、查重、科研绘图等关键skill。创建者使用skill的大模型为deepseek harness v4.1 pro，但并非仅有dsh适配，skill内涵skill.md文件、README.md文件，reference文件夹及所需依赖，可以利用各种大模型agent进行安装，此外，库内还上传了数学建模workbench的自定义agent，涵盖着数学建模建模手，编程手，论文手三者分工流程及其他要点，使用该agent便于减少数学建模相关提示词的输入，配合各类skill能完成较为高质量的数学建模论文",
+  "updated": "2026-12-01"
+ },
+ "miaodemimi/mathmodel-skills": {
+  "star": 3,
+  "desc": "面向数学建模竞赛的全流程 Agent Skills，覆盖题目分析、建模、代码、科研绘图、Typst/LaTeX 论文写作、结果验收与 CUMCM 2026 合规提交。",
+  "updated": "2026-09-08"
+ },
+ "yjz211/MathModeling-AI-Solver-Skills": {
+  "star": 9,
+  "desc": "九阶段数学建模解题 Agent Skill 组合：建模、求解、验证、论文、科研绘图与逐阶段人工审查",
+  "updated": "2026-11-19"
+ }
+}

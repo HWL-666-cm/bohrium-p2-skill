@@ -4,7 +4,7 @@
     "status",
     "method",
     "artifacts",
-    "evidence_map",
+    "verification_report",
     "export_checks",
     "usage_gain_evidence",
     "change_log"
