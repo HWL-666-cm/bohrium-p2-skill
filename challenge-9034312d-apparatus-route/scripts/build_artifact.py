@@ -116,25 +116,26 @@ def compute_layers(nodes, edges):
     return layers
 
 
-def draw_shape(lines, kind, x, y, w, h, col, src):
+def draw_shape(lines, nid, kind, x, y, w, h, col, src):
     """把节点按形状画进 SVG，返回节点标签锚点 y。"""
     shape = NODE_SHAPE.get(kind, "default")
     data_src = ' data-source="%s"' % " | ".join(src) if src else ""
+    g = f'    <g id="node-{nid}"{data_src}>'
     if shape == "ellipse":
-        lines.append(f'    <g{data_src}><ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'{g}<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     elif shape == "parallelogram":
         s = 14
         pts = f'{x-w/2+s:.0f},{y-h/2:.0f} {x+w/2:.0f},{y-h/2:.0f} {x+w/2-s:.0f},{y+h/2:.0f} {x-w/2:.0f},{y+h/2:.0f}'
-        lines.append(f'    <g{data_src}><polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'{g}<polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     elif shape == "diamond":
         pts = f'{x:.0f},{y-h/2:.0f} {x+w/2:.0f},{y:.0f} {x:.0f},{y+h/2:.0f} {x-w/2:.0f},{y:.0f}'
-        lines.append(f'    <g{data_src}><polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'{g}<polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     elif shape == "hex":
         pts = f'{x-w/2+10:.0f},{y-h/2:.0f} {x+w/2-10:.0f},{y-h/2:.0f} {x+w/2:.0f},{y:.0f} {x+w/2-10:.0f},{y+h/2:.0f} {x-w/2+10:.0f},{y+h/2:.0f} {x-w/2:.0f},{y:.0f}'
-        lines.append(f'    <g{data_src}><polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'{g}<polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     else:  # rect / rounded
         rx = 8 if shape == "rounded" else 2
-        lines.append(f'    <g{data_src}><rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{rx}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'{g}<rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{rx}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     return y
 
 
@@ -180,7 +181,7 @@ def render_svg(spec, out_svg):
         x2, y2 = pos[t]
         dash = ' stroke-dasharray="%s"' % st["dash"] if st["dash"] else ""
         src = " | ".join(e.get("source_ref", []) or [])
-        lines.append(f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-20:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} marker-end="url(#arrow)" data-source="{src}"/>')
+        lines.append(f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-20:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} marker-end="url(#arrow)" data-from="{f}" data-to="{t}" data-source="{src}"/>')
         label = e.get("label") or st["label_default"]
         mx, my = (x1 + x2) / 2, (y1 + y2) / 2 - 8
         lines.append(f'    <text x="{mx:.0f}" y="{my:.0f}" font-size="11" fill="#6B7A88" text-anchor="middle">{label}</text>')
@@ -198,7 +199,7 @@ def render_svg(spec, out_svg):
             if n.get("step_no"):
                 label = f'{n["step_no"]}. {label}'
             n = dict(n); n["label"] = label
-        draw_shape(lines, n.get("kind", "default"), x, y, 180, 44, col, src)
+        draw_shape(lines, nid, n.get("kind", "default"), x, y, 180, 44, col, src)
     lines.append('  </g>')
 
     # 标签

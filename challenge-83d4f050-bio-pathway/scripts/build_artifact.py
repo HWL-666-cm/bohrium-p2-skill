@@ -179,11 +179,11 @@ def render_svg(spec, out_svg):
         dash = ' stroke-dasharray="%s"' % style["dash"] if style["dash"] else ""
         src = r.get("source_anchor", "")
         if style["marker"] == "arrow":
-            line = f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-20:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} marker-end="url(#arrow)" data-source="{src}"/>'
+            line = f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-20:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} marker-end="url(#arrow)" data-from="{f}" data-to="{t}" data-source="{src}"/>'
         elif style["marker"] == "bar":
-            line = f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-14:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} data-source="{src}"/><line x1="{x2-14:.0f}" y1="{y2-6:.0f}" x2="{x2-14:.0f}" y2="{y2+6:.0f}" stroke="#4A5A6A" stroke-width="2.2"/>'
+            line = f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-14:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} data-from="{f}" data-to="{t}" data-source="{src}"/><line x1="{x2-14:.0f}" y1="{y2-6:.0f}" x2="{x2-14:.0f}" y2="{y2+6:.0f}" stroke="#4A5A6A" stroke-width="2.2"/>'
         else:
-            line = f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} data-source="{src}"/>'
+            line = f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} data-from="{f}" data-to="{t}" data-source="{src}"/>'
         lines.append(line)
         if r.get("label"):
             mx, my = (x1 + x2) / 2, (y1 + y2) / 2 - 8
@@ -199,15 +199,15 @@ def render_svg(spec, out_svg):
         src = e.get("source_anchor", "")
         w, h = 150, 40
         if shape == "ellipse":
-            lines.append(f'    <g data-source="{src}"><ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+            lines.append(f'    <g id="node-{nid}" data-source="{src}"><ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
         elif shape == "double_rounded":
-            lines.append(f'    <g data-source="{src}"><rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="8" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="2.5"/><rect x="{x-w/2+4:.0f}" y="{y-h/2+4:.0f}" width="{w-8:.0f}" height="{h-8:.0f}" rx="6" fill="none" stroke="{col["stroke"]}" stroke-width="1"/></g>')
+            lines.append(f'    <g id="node-{nid}" data-source="{src}"><rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="8" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="2.5"/><rect x="{x-w/2+4:.0f}" y="{y-h/2+4:.0f}" width="{w-8:.0f}" height="{h-8:.0f}" rx="6" fill="none" stroke="{col["stroke"]}" stroke-width="1"/></g>')
         elif shape == "membrane":
             # 跨膜受体：竖条跨在一条膜线上
-            lines.append(f'    <g data-source="{src}"><rect x="{x-w/2:.0f}" y="{y-h:.0f}" width="{w:.0f}" height="{h:.0f}" rx="8" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/><line x1="{x-w/2:.0f}" y1="{y:.0f}" x2="{x+w/2:.0f}" y2="{y:.0f}" stroke="#4A5A6A" stroke-width="1.2" stroke-dasharray="3,3"/></g>')
+            lines.append(f'    <g id="node-{nid}" data-source="{src}"><rect x="{x-w/2:.0f}" y="{y-h:.0f}" width="{w:.0f}" height="{h:.0f}" rx="8" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/><line x1="{x-w/2:.0f}" y1="{y:.0f}" x2="{x+w/2:.0f}" y2="{y:.0f}" stroke="#4A5A6A" stroke-width="1.2" stroke-dasharray="3,3"/></g>')
         else:  # rect / rounded
             rx = 10 if shape == "rounded" else 2
-            lines.append(f'    <g data-source="{src}"><rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{rx}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+            lines.append(f'    <g id="node-{nid}" data-source="{src}"><rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{rx}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     lines.append('  </g>')
 
     # 图层：labels

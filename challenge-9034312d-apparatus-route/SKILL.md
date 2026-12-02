@@ -13,9 +13,9 @@ description: 面向「实验装置图与技术路线图」任务的 Agent Skill�
 1. **先落盘**：运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`。
 2. **读真实输入 + 检查起始文件**：打开 `/input/case.json` 与材料（PDF 要真解析）。若 case.json 有 `output_contract`，`result.json` 逐字保留其字段键名并回填 `case_id`。若 `/input` 存在 `.svg` 源图或待编辑起始文件，把绝对路径写入 spec.json 的 `source_svg` 字段，构建器做 source-preserving edit。
 3. **抽取内容**：抽部件/阶段、流向/依赖关系、类型与方向，每条带 `source_ref`（可多来源，数组）。
-4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable`。检查 provenance.json 的 `missing_source_ref` 必须为 0。
-5. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --provenance /app/output/provenance.json --export /app/output/export.json --out /app/output/result.json`。
-6. **自检**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`，修明显问题即可。
+4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable`。
+5. **回读核对（核心得分点）**：运行 `python /skills/weekly-skill/scripts/verify_figure.py --spec /app/work/spec.json --svg /app/output/deliverable.svg --out /app/output/verify.json`。让脚本把图读回来，验证：每个流向的箭头终点几何上落在目标节点上（方向是否正确）、图上节点与 spec 节点一一对应（有无编造/遗漏）、每个节点边带来源。`verify.json` 的 `pass` 必须为 true，否则修 spec 后重跑，不手补 SVG 骗过检查。
+6. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --provenance /app/output/provenance.json --export /app/output/export.json --out /app/output/result.json`。只有回读核对通过且产物生成才写 `success`。
 
 ## 2. spec.json 格式
 

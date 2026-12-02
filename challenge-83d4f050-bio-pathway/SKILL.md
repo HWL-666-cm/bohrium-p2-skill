@@ -13,9 +13,9 @@ description: 面向「生物机制图与通路图」任务的 Agent Skill：依�
 1. **先落盘**：立即运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`，确保预算耗尽也有文件。
 2. **读真实输入 + 检查起始文件（核心得分点）**：打开 `/input/case.json` 与材料文件（PDF 要真解析，不按标签臆测）。若 case.json 有 `output_contract`，`result.json` 逐字保留其每个字段键名并回填 `case_id`。列出 `/input` 下全部文件；若存在 `.svg` 源图或 case.json 指明待编辑的起始文件，把其绝对路径写入 spec.json 的 `source_svg` 字段，构建器会做 source-preserving edit（在源 SVG 上增量编辑、保留原图层/文字/样式，并交付原文件副本作为证据）。
 3. **抽取内容**（唯一需要动脑的步骤）：从材料抽实体、关系类型与方向、分组、图例项，每条带 `source_anchor`（材料文件 + 段落/页码/图表号）。
-4. **一键构建**：把抽取结果写成 `/app/work/spec.json`（格式见下），运行 `python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable`。检查 `/app/output/build_report.json` 的 `missing_source_anchor` 必须为 0，非 0 就补齐重跑。
-5. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --build-report /app/output/build_report.json --out /app/output/result.json`。只有产物生成且必填字段有值才写 `success`，否则如实写 `partial`/`blocked`。
-6. **自检一次**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`，修明显问题即可，不循环到 PASS。
+4. **一键构建**：把抽取结果写成 `/app/work/spec.json`（格式见下），运行 `python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable`。
+5. **回读核对（核心得分点）**：运行 `python /skills/weekly-skill/scripts/verify_figure.py --spec /app/work/spec.json --svg /app/output/deliverable.svg --out /app/output/verify.json`。让脚本把图读回来，验证：每个关系的箭头终点几何上落在目标节点上（方向是否正确）、图上节点与 spec 实体一一对应（有无编造/遗漏）、每个实体关系带来源。`verify.json` 的 `pass` 必须为 true，否则修 spec 或模型后重跑，不手补 SVG 骗过检查。
+6. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --build-report /app/output/build_report.json --out /app/output/result.json`。只有回读核对通过且产物生成才写 `success`。
 
 ## 2. spec.json 格式（零坐标，只填科学内容）
 
