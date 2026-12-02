@@ -1,80 +1,80 @@
 ---
-name: graphical-abstract-builder
-description: 面向「图形摘要」任务的 Agent Skill：依据研究材料生成单页「问题—方法—结果—结论」四要素图形摘要，保证科学实体、箭头方向、数据编码与图例正确，并做生成后的回读核对（箭头几何方向、逐字引文、画布边界）。当用户要为论文/汇报生成单页图形摘要，需要可编辑源文件与合规导出件，并要求每个元素可回溯来源时使用。输出含可编辑 SVG 源文件、PDF/PNG 导出件、逐字引文清单与回读核对报告。
+name: academic-talk-organizer
+description: 面向「学术汇报内容组织」任务的 Agent Skill：把一篇论文或研究材料组织成一份能直接上台讲、每页一个主张、主线清晰、问答有备的学术汇报，交付可编辑的幻灯片源文件。当用户要把论文、研究报告组织成答辩、组会、学术会议汇报，需要确定报告目标、听众定位、叙事顺序、逐页重点与问答准备时使用。输出含可编辑 PPT 源文件与逐页讲解备注。
 ---
 
-# 图形摘要（Graphical Abstract）
+# 学术汇报内容组织
 
-> 执行铁律：图中每个科学实体、关系、数值、引文都必须来自 `/input/case.json` 与材料原文，禁止补造。你的工作是**抽取真实内容**，布局/渲染/导出/回读核对交给随 Skill 提供的确定性脚本。
-> 本题焦点：四要素「问题→方法→结果→结论」阅读顺序清晰；箭头方向正确；每个元素带逐字引文；生成后回读核对箭头几何方向。
+> 执行铁律：汇报里的每个科学结论、数字、图表引用都必须来自 `/input/case.json` 与材料原文，禁止补造。你的工作是**把材料组织成能讲的汇报**，不是重写或美化材料。
+> 本题焦点：一页一个主张、主线有起承转合、结论强度与证据匹配、问答有备。文件技术检查不能代替汇报的科学性和质量，所以重点是把内容组织对。
 
-## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
+## 1. 工作流程（严格按顺序）
 
-1. **先落盘**：运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`。
-2. **读真实输入**：打开 `/input/case.json` 与材料。若 case.json 有 `output_contract`，`result.json` 逐字保留其字段键名并回填 `case_id`。
-3. **抽取四要素**：从材料抽「问题、方法、结果、结论」四个面板的内容，每个实体/关系带 `source`（`file` + `locator` + `quote` 逐字引文）。逐字引文是硬门槛——引不出来就标不确定，不编造。
-4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_figure.py --spec /app/work/spec.json --out /app/output`。
-5. **回读核对（核心得分点）**：运行 `python /skills/weekly-skill/scripts/verify_figure.py --svg /app/output/graphical_abstract.svg --map /app/output/element_map.json --sources /app/work/sources.json --out /app/output/issues.json`。检查箭头几何方向、实体覆盖、逐字引文、画布边界、字体。`issues.json` 里 `n_errors` 必须为 0，否则修复后重跑。
-6. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --export /app/output/export_report.json --issues /app/output/issues.json --out /app/output/result.json`。
-7. **自检**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`。
+### 第 1 步：读真实输入，定汇报约束
+打开 `/input/case.json` 与材料，确认四个硬约束：
+- **听众**是谁（答辩评委 / 组会同行 / 会议听众）
+- **时长**多少（决定页数）
+- **页数**上限
+- 是否有**起始模板/起始 deck**（有就做 edit/adapt，保留原母版与版式）
 
-## 2. spec.json 格式
+### 第 2 步：写汇报规划（talk_plan.json）
+在 `/app/work/talk_plan.json` 写出汇报骨架，结构如下：
 
 ```json
 {
-  "case_id": "<回填>",
-  "title": "<图形摘要标题>",
-  "panels": [
-    { "id": "question", "title": "问题" },
-    { "id": "method", "title": "方法" },
-    { "id": "result", "title": "结果" },
-    { "id": "conclusion", "title": "结论" }
-  ],
-  "entities": [
-    { "id": "e1", "label": "<实体名>", "panel": "question", "index": 0,
-      "source": { "file": "材料文件", "locator": "第2段", "quote": "<原文逐字引用>" } }
-  ],
-  "relations": [
-    { "id": "r1", "from": "e1", "to": "e2",
-      "source": { "file": "材料文件", "locator": "第3段", "quote": "<原文逐字引用>" } }
-  ],
-  "uncertainties": [],
-  "human_review_items": [],
-  "change_log": []
+  "goal": "这次汇报要达成的可检查目标，一句话",
+  "audience": "听众及其先验知识、关注点、可能质疑",
+  "page_budget": 12,
+  "slides": [
+    { "no": 1, "claim": "这一页的唯一主张，一句话",
+      "evidence": "支撑这个主张的证据/图/表，标来源",
+      "strength": "strong | moderate | weak",
+      "notes": "这一页怎么讲" }
+  ]
 }
 ```
 
-- `panels` 固定四要素（问题/方法/结果/结论），阅读顺序从左到右。
-- 每个 `entity` 必须带 `source.quote`（原文逐字引用），这是回读核对「quote-not-in-source」检查的依据。
-- `relations` 的 `from→to` 是语义方向，构建器据此画箭头，回读核对验证箭头几何终点真的落在目标一侧。
+### 第 3 步：叙事顺序（不做目录式搬运）
+按「问题 → 方法 → 结果 → 结论」主骨架，但有取舍：
+- **问题**：用一句听众关心的痛点开场，不堆背景；
+- **方法**：只讲"为什么这么设计"和"关键创新点"，不念实现细节；
+- **结果**：每个结果图讲"它证明了什么"，不念数据；
+- **结论**：观点鲜明，标明强度（strong/moderate/weak）与局限；
+- 结尾留一页**问答预案**。
 
-## 3. 回读核对（本 Skill 的核心差异）
+### 第 4 步：逐页压缩（核心技能）
+每页只放**一个主张**：
+- 把一大段文字压缩成一句可讲的结论；
+- 用图/表代替文字，图表必须标注它支撑哪个主张；
+- 结论强度必须和证据匹配：有文献支持写 strong，单次实验写 moderate，推测写 weak。
 
-生成图不是终点，**把图读回来验证**才是「结果可核验性」的落地：
+### 第 5 步：生成可编辑幻灯片（交给脚本）
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk`，生成可编辑的幻灯片源文件（文字可编辑、按 talk_plan 的 slide 结构组织）。
 
-| 检查 | 抓什么 |
-|-|-|
-| arrow-target-miss | 箭头几何终点必须落在目标节点一侧，手改方向/渲染反向都 fail |
-| entity-coverage | 图上节点都在 element_map 里，且 map 的实体都画了（无编造/无遗漏） |
-| quote-not-in-source | 逐字引文必须能在材料原文里找到 |
-| canvas-overflow | 元素不超出画布 |
-| font-small | 字号不低于阈值 |
+### 第 6 步：问答准备
+在最后一页或备注里写 3-5 个预判追问，每个附一句口径一致的回答，指向能支撑回答的页面。
 
-## 4. 异常处理
+## 2. 硬规则（决定「结果正确性」）
+
+- **数字与图表引用**必须和源材料一致，不四舍五入、不编造。
+- **讲解备注与页面结论对应**：讲什么就写什么，不能页面上写 A、备注讲 B。
+- **结论强度与证据匹配**：strong / moderate / weak 三档，weak 的结论不写成绝对断言。
+- **听众适配**：先验知识低的听众，术语先给一句白话解释；
+- **一页一个主张**：一页塞多个结论 = 失败。
+
+## 3. 异常处理
 
 | 异常 | 处理 |
 |-|-|
-| 材料缺失/无法读取 | 标 `partial`/`blocked`，写明缺什么，不臆测 |
-| 引文无法逐字定位 | 在 `uncertainties` 列出，不编造引文 |
-| 箭头方向无法判断 | 不画这条关系，进 `uncertainties` |
-| 回读核对有 error | 修复模型或编辑后重跑，不手补 SVG 骗过检查 |
-| 中文字体缺失 | 构建器告警；SVG 文字仍可编辑 |
-| 预算将尽 | 保持已落盘的部分结果 |
+| 材料缺失/无法读取 | 标 partial，写明缺什么，不臆测 |
+| 听众/时长未给 | 按"同行评审 + 15 分钟汇报"默认，并在 goal 里注明假设 |
+| 有起始 deck | 保留原母版与版式，只替换内容，不重排版 |
+| 结论证据不足 | 标 weak，在 notes 里写"证据不足，需补充" |
+| 预算将尽 | 保持已生成的部分页面 |
 
-## 5. 硬约束
+## 4. 硬约束
 
-- 交付物必须同时含可编辑 SVG 源文件 + PDF/PNG 导出件。
-- 不提交预制答案、不伪造材料中不存在的实体/引文。
-- 每个元素带逐字引文（`source.quote`）。
-- `result.json` 由脚本产出，导出检查字段填真实测量值。
-- 回读核对 `n_errors` 必须为 0 才写 `success`。
+- 交付可编辑幻灯片源文件，不是逐字稿、不是 markdown 大纲。
+- 不伪造材料中不存在的数字/图表。
+- 每页主张可追溯回源材料。
+- 结果文件由脚本产出。

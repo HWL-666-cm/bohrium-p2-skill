@@ -1,0 +1,13 @@
+{
+  "case_id": "demo",
+  "goal": "让评委认可方法的新颖性与结果的可靠性",
+  "audience": "答辩评委（同行，先验知识中等）",
+  "page_budget": 10,
+  "slides": [
+    { "no": 1, "claim": "海雾预报准确率低是业务化瓶颈", "evidence": "材料·引言段", "strength": "strong", "notes": "用一句痛点开场" },
+    { "no": 2, "claim": "现有方法忽略时空耦合", "evidence": "材料·相关工作段", "strength": "strong", "notes": "指出现有空白" },
+    { "no": 3, "claim": "本方法用 AI 建模时空特征", "evidence": "材料·方法段", "strength": "strong", "notes": "讲创新点" },
+    { "no": 4, "claim": "准确率显著提升", "evidence": "材料·结果图1", "strength": "moderate", "notes": "讲结果图证明什么" },
+    { "no": 5, "claim": "具备业务化前景", "evidence": "材料·讨论段", "strength": "moderate", "notes": "讲结论与局限" }
+  ]
+}
