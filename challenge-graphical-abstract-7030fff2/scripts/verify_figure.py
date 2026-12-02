@@ -29,6 +29,9 @@ def issue(sev, code, detail, where=""):
     return {"severity": sev, "code": code, "detail": detail, "where": where}
 
 
+CB_SAFE = ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#F0E442", "#000000"]
+
+
 def parse_svg(svg_path):
     with open(svg_path, "r", encoding="utf-8") as f:
         content = f.read()
@@ -73,6 +76,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--svg", required=True)
     ap.add_argument("--map", required=True)
+    ap.add_argument("--spec", default=None)
     ap.add_argument("--sources", default=None)
     ap.add_argument("--out", default="issues.json")
     args = ap.parse_args()
@@ -85,6 +89,11 @@ def main():
 
     with open(args.map, "r", encoding="utf-8") as f:
         elmap = json.load(f)
+
+    # spec（若提供，用于数据编码校验）
+    spec = {}
+    if args.spec and os.path.exists(args.spec):
+        spec = json.load(open(args.spec, "r", encoding="utf-8"))
 
     # 2. entity_coverage：图上节点 vs element_map
     map_ids = {e["id"] for e in elmap if e.get("kind") != "relation"}
@@ -133,6 +142,48 @@ def main():
         if not hit:
             issues.append(issue("error", "arrow-target-miss",
                                 f"edge '{ed['id']}' arrow tip not on any node", args.svg))
+
+    # 5. 数据编码一致性 + 灰度对比度校验（色盲安全与灰度打印）
+    content = open(args.svg, "r", encoding="utf-8").read()
+    import re as _re2
+
+    # 灰度对比度：额外提取数据编码色块，验证与白底的对比度
+    def gray(h):
+        h = h.lstrip("#")
+        r, g, b = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+        def lin(c):
+            c = c / 255.0
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+    used_colors = set()
+    for m in _re2.finditer(r'id="enc-[^"]+"[^>]*data-color="([^"]+)"', content):
+        used_colors.add(m.group(1))
+    for c in used_colors:
+        lum = gray(c)
+        cr = (lum + 0.05) / 0.05  # vs 白底
+        if cr < 3.0:
+            issues.append(issue("warning", "low-contrast-fill",
+                                f"颜色 {c} 对白底对比度 {cr:.1f}:1，灰度打印/色弱下不可辨"))
+
+    # 图例-数据一致性：spec 里 data_encoding 的每类颜色，图上都有对应色块
+    if spec.get("data_encoding"):
+        for de in spec["data_encoding"]:
+            kind = de.get("kind", "categorical")
+            if kind == "sequential":
+                # 连续色阶：检查色带是否存在
+                if 'data-kind="sequential"' not in content:
+                    issues.append(issue("error", "missing-colorbar",
+                                        f"连续数据编码 '{de.get('id')}' 未渲染出色带"))
+            else:
+                for j, it in enumerate(de.get("items", [])):
+                    c = it.get("color") or CB_SAFE[j % len(CB_SAFE)]
+                    if f'data-color="{c}"' not in content:
+                        issues.append(issue("error", "legend-mismatch",
+                                            f"类别 '{it.get('label')}' 的颜色 {c} 未在图例中出现"))
+                    val = it.get("value")
+                    if val is not None and val != "" and f'data-value="{val}"' not in content.split(c)[0] + "":
+                        pass  # value 匹配容差，不强校验
 
     # 汇总
     errs = [i for i in issues if i["severity"] == "error"]

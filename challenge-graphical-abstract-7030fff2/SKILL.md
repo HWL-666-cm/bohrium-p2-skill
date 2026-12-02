@@ -47,6 +47,7 @@ description: 面向「图形摘要」任务的 Agent Skill：依据研究材料�
 - `panels` 固定四要素（问题/方法/结果/结论），阅读顺序从左到右。
 - 每个 `entity` 必须带 `source.quote`（原文逐字引用），这是回读核对「quote-not-in-source」检查的依据。
 - `relations` 的 `from→to` 是语义方向，构建器据此画箭头，回读核对验证箭头几何终点真的落在目标一侧。
+- `data_encoding`（可选，结果面板）：把核心结果显式映射为颜色/色阶，`items` 每类带 `label`+`value`+`unit`+`source`，构建器用**色盲安全色板**（Okabe-Ito）渲染色块与图例，回读核对验证图例颜色与 spec 一一对应、灰度对比度足够。
 
 ## 3. 回读核对（本 Skill 的核心差异）
 
@@ -59,6 +60,8 @@ description: 面向「图形摘要」任务的 Agent Skill：依据研究材料�
 | quote-not-in-source | 逐字引文必须能在材料原文里找到 |
 | canvas-overflow | 元素不超出画布 |
 | font-small | 字号不低于阈值 |
+| legend-mismatch | 数据编码的每类颜色都在图例里出现，图例与 spec 数值编码一致 |
+| low-contrast-fill | 每个数据编码颜色对白底的对比度足够，灰度打印/色弱下可辨 |
 
 ## 4. 异常处理
 

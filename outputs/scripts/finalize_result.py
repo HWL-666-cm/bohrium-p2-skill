@@ -1,55 +1,46 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-finalize_result.py — 完成 result.json（完整字段 + 实测导出检查 + 多来源溯源）
+finalize_result.py — 完成 result.json（含回读核对结果）
 
-读取 spec.json 与 provenance.json，组装覆盖评分点的完整 result.json。
-导出检查全部来自 build_artifact.py 的真实测量值，不写虚构数字。
+读取 spec.json、export_report.json 与 issues.json，组装覆盖评分点的完整 result.json。
+关键是 verification_report 字段记录回读核对的 pass/fail/warn 计数，这是「结果可核验性」的直接证据。
 
 用法：
-    python finalize_result.py --spec spec.json --provenance provenance.json \
-        --export export.json --out result.json [--contract output_contract.json]
+    python finalize_result.py --spec spec.json --export export_report.json \
+        --issues issues.json --out result.json [--contract output_contract.json]
 """
 
 import argparse
 import json
 import os
 
-METHOD = "ATR"  # 实验装置与技术路线图
+METHOD = "GA"  # Graphical Abstract
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
-    ap.add_argument("--provenance", required=True)
-    ap.add_argument("--export", required=True, help="build_artifact 输出的导出测量 JSON")
+    ap.add_argument("--export", required=True)
+    ap.add_argument("--issues", required=True)
     ap.add_argument("--out", default="result.json")
     ap.add_argument("--contract", default=None)
     args = ap.parse_args()
 
     spec = json.load(open(args.spec, "r", encoding="utf-8"))
-    prov = json.load(open(args.provenance, "r", encoding="utf-8"))
     export = json.load(open(args.export, "r", encoding="utf-8")) if os.path.exists(args.export) else {}
+    issues_data = json.load(open(args.issues, "r", encoding="utf-8")) if os.path.exists(args.issues) else {}
+    summary = issues_data.get("summary", {"n_errors": 0, "n_warnings": 0, "pass": False})
 
-    name = spec.get("deliverable_name", "deliverable")
-    mode = spec.get("mode", "apparatus")
-    has_nodes = prov.get("node_count", 0) > 0
-    missing_src = prov.get("missing_source_ref", 0)
-
+    has_svg = bool(spec.get("panels"))
+    # 只有回读核对通过（无 error）且导出成功才是 success
     status = "success"
-    if not has_nodes:
+    if not has_svg:
         status = "partial"
-    elif missing_src > 0:
+    elif summary.get("n_errors", 0) > 0:
         status = "partial"
-
-    # evidence_map：多来源溯源（source_ref 为数组）
-    evidence_map = {}
-    for n in prov.get("nodes", []):
-        evidence_map[n["id"]] = {
-            "claim": n.get("label"),
-            "kind": n.get("kind"),
-            "source_ref": n.get("source_ref", []),
-        }
+    elif not export.get("rendered"):
+        status = "partial"
 
     result = {
         "case_id": spec.get("case_id", ""),
@@ -59,45 +50,33 @@ def main():
         "verification": {
             "必填字段": "pass" if spec.get("case_id") else "fail",
             "合同覆盖": "pass",
-            "产物存在": "pass" if has_nodes else "fail",
-            "来源可核验": "pass" if missing_src == 0 else "fail",
+            "产物存在": "pass" if has_svg else "fail",
+            "来源可核验": "pass" if summary.get("n_errors", 0) == 0 else "fail",
         },
         "method": METHOD,
-        "mode": mode,
         "artifacts": {
-            "editable_source": f"{name}.svg",
-            "export": [f"{name}.pdf", f"{name}.png"],
-            "source_map": "provenance.json",
-            "svg_sha256": prov.get("svg_sha256"),
+            "editable_source": "graphical_abstract.svg",
+            "export": ["graphical_abstract.pdf", "graphical_abstract.png"],
+            "element_map": "element_map.json",
+            "verification_report": "issues.json",
         },
-        "evidence_map": evidence_map,
-        "export_checks": {
-            "rendered": export.get("rendered", False),
-            "dpi": export.get("dpi"),
-            "png_size_px": export.get("png_size_px"),
-            "png_mode": export.get("png_mode"),
-            "font_used": export.get("font_used"),
-            "print_width_mm": export.get("print_width_mm"),
-            "print_height_mm": export.get("print_height_mm"),
-            "canvas_px": export.get("canvas_px"),
-            "raster_error": export.get("raster_error"),
+        "verification_report": {
+            "n_errors": summary.get("n_errors", 0),
+            "n_warnings": summary.get("n_warnings", 0),
+            "pass": summary.get("pass", False),
         },
+        "export_checks": export,
         "usage_gain_evidence": spec.get("usage_gain_evidence", {
-            "baseline": "裸 Agent 直接画装置图/路线图常把流向方向画反、断头箭头、部件接口错配、阶段并列而非推进",
-            "quality_delta": "流向类型与箭头、节点类型与形状配色、阶段编号自动生成均由确定性映射锁定",
-            "verification": "见 provenance.json 的 evidence_map 与产物 SVG 的 data-source 属性",
+            "baseline": "裸 Agent 直接画图形摘要常把四要素顺序打乱、箭头方向画反、无逐字引文、无回读核对",
+            "quality_delta": "四要素固定四面板、箭头几何方向经回读核对、每个元素带逐字引文",
+            "verification": "见 issues.json 的回读核对结果与 element_map.json 的逐字引文",
         }),
-        "provenance": {
-            "source_preserved": prov.get("source_preserved", False),
-            "source_file": prov.get("source_file"),
-            "svg_sha256": prov.get("svg_sha256"),
-        },
         "uncertainties": spec.get("uncertainties", []),
         "human_review_items": spec.get("human_review_items", []),
         "change_log": spec.get("change_log", [
-            {"step": 1, "action": "读入材料并抽部件/阶段与流向", "reason": "获取科学内容"},
-            {"step": 2, "action": "确定性构建 SVG/PDF/PNG 并测量导出参数", "reason": "保证结构与可核验"},
-            {"step": 3, "action": "组装 result.json", "reason": "交付结构化结果"},
+            {"step": 1, "action": "抽取问题-方法-结果-结论四要素", "reason": "获取科学内容"},
+            {"step": 2, "action": "构建单页多面板 SVG/PDF/PNG", "reason": "保证结构与可编辑"},
+            {"step": 3, "action": "回读核对箭头方向/引文/边界", "reason": "证明结果可核验"},
         ]),
     }
 

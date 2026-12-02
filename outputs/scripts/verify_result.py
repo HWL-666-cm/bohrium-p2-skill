@@ -5,7 +5,7 @@
 import json
 import sys
 
-REQUIRED = ["case_id", "status", "method", "artifacts", "evidence_map", "export_checks", "usage_gain_evidence", "change_log"]
+REQUIRED = ["case_id", "status", "method", "artifacts", "verification_report", "export_checks", "usage_gain_evidence", "change_log"]
 
 
 def main():

@@ -25,6 +25,13 @@
     { "id": "r3", "from": "r1", "to": "c1",
       "source": { "file": "示例材料.md", "locator": "第4段", "quote": "具备业务化前景" } }
   ],
+  "data_encoding": [
+    { "id": "acc", "panel": "result", "kind": "categorical", "unit": "%",
+      "items": [
+        { "label": "基线", "value": "72.1", "source": { "file": "示例材料.md", "locator": "第3段", "quote": "准确率72.1%" } },
+        { "label": "本方法", "value": "85.6", "source": { "file": "示例材料.md", "locator": "第3段", "quote": "准确率85.6%" } }
+      ] }
+  ],
   "uncertainties": [],
   "human_review_items": [],
   "change_log": [

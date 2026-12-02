@@ -30,6 +30,43 @@ CJK_CANDIDATES = [
     "SimHei", "Microsoft YaHei", "SimSun",
 ]
 
+# 色盲安全分类色板（Okabe-Ito，8 色，色盲/灰度下仍可区分）
+# 不只用色相区分，还允许形状/线型双编码，这里只提供颜色基准。
+CB_SAFE = [
+    "#0072B2",  # 蓝（色盲友好）
+    "#E69F00",  # 橙黄
+    "#009E73",  # 蓝绿
+    "#D55E00",  # 朱红
+    "#CC79A7",  # 品红
+    "#56B4E9",  # 天蓝
+    "#F0E442",  # 黄
+    "#000000",  # 黑
+]
+
+# 连续色阶（色盲安全的蓝→黄，灰度单调递减，色盲可辨）
+CB_SEQUENTIAL = ["#023858", "#045a8d", "#0570b0", "#3690c0", "#74a9cf", "#a6bddb", "#d0d1e6", "#ecda9f", "#fff7bc"]
+
+
+def hex_to_rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def gray_luminance(h):
+    """WCAG 相对亮度，用于灰度打印/对比度校验。"""
+    r, g, b = hex_to_rgb(h)
+    def lin(c):
+        c = c / 255.0
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def contrast_ratio(c1, c2):
+    l1, l2 = gray_luminance(c1), gray_luminance(c2)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
 PANEL_TITLES = {
     "question": "问题",
     "method": "方法",
@@ -104,6 +141,41 @@ def render_svg(spec, out_svg):
         quote = (src.get("quote") or "").replace('"', '&quot;')
         lines.append(f'    <g id="node-{e["id"]}" data-quote="{quote}" data-file="{src.get("file","")}" data-locator="{src.get("locator","")}"><rect x="{px+30}" y="{py}" width="{PW-60}" height="32" rx="6" fill="#FFFFFF" stroke="#5A6B7A" stroke-width="1.2"/></g>')
     lines.append('  </g>')
+
+    # 数据编码图元（结果面板：核心结果 → 颜色/色阶映射，色盲安全配色 + 图例）
+    data_enc = spec.get("data_encoding", [])
+    if data_enc:
+        lines.append('  <g id="data-encoding">')
+        for de in data_enc:
+            pid = de.get("panel", "result")
+            if pid not in panel_map:
+                continue
+            px = margin + order.index(pid) * (PW + GAP)
+            py = margin + PH - 90  # 面板底部
+            kind = de.get("kind", "categorical")  # categorical | sequential
+            cats = de.get("items", [])  # [{label, value, color?}]
+            unit = de.get("unit", "")
+            if kind == "categorical":
+                for j, it in enumerate(cats):
+                    color = it.get("color") or CB_SAFE[j % len(CB_SAFE)]
+                    val = it.get("value")
+                    lbl = it.get("label")
+                    lines.append(f'    <g id="enc-{pid}-{de.get("id",j)}" data-kind="categorical" data-color="{color}" data-value="{val}" data-unit="{unit}" data-label="{lbl}">')
+                    lines.append(f'      <rect x="{px+30}" y="{py+j*22}" width="16" height="16" fill="{color}" stroke="#888888" stroke-width="0.8"/>')
+                    lines.append(f'      <text x="{px+52}" y="{py+j*22+13}" font-size="11" fill="#333333">{lbl}{(" "+str(val)+unit) if val is not None and val != "" else ""}</text>')
+                    lines.append(f'    </g>')
+            else:  # sequential：连续色阶，画色带 + 端点刻标注
+                colors = it and de.get("colors") or CB_SEQUENTIAL
+                n = len(colors)
+                band_w = 180 / n
+                for j, c in enumerate(colors):
+                    lines.append(f'    <rect x="{px+50+j*band_w:.0f}" y="{py}" width="{band_w:.0f}" height="16" fill="{c}" stroke="#888888" stroke-width="0.5"/>')
+                lo = de.get("min")
+                hi = de.get("max")
+                lines.append(f'    <text x="{px+50}" y="{py+32}" font-size="10" fill="#333333">{lo}{unit}</text>')
+                lines.append(f'    <text x="{px+230}" y="{py+32}" font-size="10" fill="#333333" text-anchor="end">{hi}{unit}</text>')
+                lines.append(f'    <g id="enc-{pid}-seq" data-kind="sequential" data-min="{lo}" data-max="{hi}" data-unit="{unit}" data-colors="{",".join(colors)}"></g>')
+        lines.append('  </g>')
 
     # 标签
     lines.append('  <g id="labels">')
