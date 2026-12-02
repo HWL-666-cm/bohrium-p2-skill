@@ -1,0 +1,38 @@
+{
+  "case_id": "demo",
+  "title": "示例：RTK 信号通路简化机制图（示意，非正式案例）",
+  "elements": [
+    { "id": "ligand", "label": "生长因子", "kind": "stimulus", "group": "胞外", "source_anchor": "示例材料 第1段" },
+    { "id": "rtk", "label": "RTK（受体酪氨酸激酶）", "kind": "receptor", "group": "细胞膜", "source_anchor": "示例材料 第1段" },
+    { "id": "ras", "label": "Ras", "kind": "protein", "group": "胞质", "source_anchor": "示例材料 第2段" },
+    { "id": "raf", "label": "Raf", "kind": "protein", "group": "胞质", "source_anchor": "示例材料 第2段" },
+    { "id": "mek", "label": "MEK", "kind": "protein", "group": "胞质", "source_anchor": "示例材料 第2段" },
+    { "id": "erk", "label": "ERK", "kind": "protein", "group": "胞质", "source_anchor": "示例材料 第3段" },
+    { "id": "tf", "label": "转录因子", "kind": "protein", "group": "细胞核", "source_anchor": "示例材料 第3段" }
+  ],
+  "relations": [
+    { "from": "ligand", "to": "rtk", "type": "bind", "label": "结合", "source_anchor": "示例材料 第1段" },
+    { "from": "rtk", "to": "ras", "type": "activate", "label": "激活", "source_anchor": "示例材料 第2段" },
+    { "from": "ras", "to": "raf", "type": "activate", "label": "激活", "source_anchor": "示例材料 第2段" },
+    { "from": "raf", "to": "mek", "type": "phosphorylate", "label": "磷酸化", "source_anchor": "示例材料 第2段" },
+    { "from": "mek", "to": "erk", "type": "phosphorylate", "label": "磷酸化", "source_anchor": "示例材料 第3段" },
+    { "from": "erk", "to": "tf", "type": "activate", "label": "激活", "source_anchor": "示例材料 第3段" }
+  ],
+  "groups": [
+    { "label": "胞外", "members": ["ligand"] },
+    { "label": "细胞膜", "members": ["rtk"] },
+    { "label": "胞质", "members": ["ras", "raf", "mek", "erk"] },
+    { "label": "细胞核", "members": ["tf"] }
+  ],
+  "legend": [
+    { "label": "受体", "group": "细胞膜" },
+    { "label": "信号蛋白", "group": "胞质" },
+    { "label": "转录因子", "group": "细胞核" }
+  ],
+  "uncertainties": [],
+  "human_review_items": [],
+  "change_log": [
+    { "step": 1, "action": "抽取实体与关系", "reason": "从示例材料获取内容" },
+    { "step": 2, "action": "确定性构建 SVG/PDF/PNG", "reason": "保证科学语义与可编辑性" }
+  ]
+}
