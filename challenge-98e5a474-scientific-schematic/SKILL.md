@@ -101,3 +101,8 @@ description: 从科研材料（论文文字/数据表/草图描述）抽取实�
 输入材料（示意）："RTK 激活后激活 Ras，Ras 激活 Raf，Raf 磷酸化 MEK，MEK 磷酸化 ERK，ERK 进入细胞核激活转录因子。"
 
 输出：`examples/output/schematic.svg`（可编辑）、`schematic.pdf`、`schematic.png`、`provenance.json`，以及 `result.json`。完整示例见 `examples/rtk_pathway_example.json` 与 `examples/output/`。
+
+## 7. 补充说明
+
+- 配色、形状、图例与导出规范见 `references/style-guide.md`。
+- 相对基础 Agent 与现成绘图方式的增益、创新边界与局限见 `references/eval-evidence.md`。
