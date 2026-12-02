@@ -1,0 +1,6 @@
+# 排除本地临时文件与运行时产物
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+# 不要排除 examples/output/，那是示例输出，需随包提交
