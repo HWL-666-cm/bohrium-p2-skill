@@ -1,46 +1,37 @@
-# 图形摘要 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
+# 论文转学术 PPT Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
 
-第五题「Graphical Abstract（图形摘要）」参赛作品。
+第七题「论文转学术 PPT」参赛作品。
 
 ## 这个 Skill 是什么
 
-把研究材料抽取成「问题—方法—结果—结论」四要素，用确定性构建器渲染成单页多面板图形摘要，并在生成后**回读核对**——验证箭头几何方向、逐字引文、画布边界是否真实正确。
+把一篇论文转成主线成立、页序可讲、可在目标模板中交付的学术 PPT。核心是**图表引用准确**——每页引用的图/表编号、图注、单位必须与论文原文一致，绝不张冠李戴。
 
-核心差异：**生成图不是终点，把图读回来验证才是「结果可核验性」的落地**。不靠"我画对了"的自述，而是机器自己证明箭头方向对了、引文能找到。
+## 怎么用
+
+```bash
+# 1. 读论文，写 deck_plan.json（按 SKILL.md 第 2 步的字段）
+# 2. 生成幻灯片内容清单
+python scripts/build_deck.py --plan deck_plan.json --out output/
+```
+
+依赖：仅 Python 3 标准库。
+
+## 做得对的关键（对应评分）
+
+- **主线提取**：问题→做法→证据→结论，页序可讲，不是段落搬家。
+- **图表引用准确**：编号 + 图注 + 单位 + 来源定位，示意图≠数据图、他人结果≠本文结果。
+- **信息分层**：一页一个主张，长段落改写为短语。
+- **讲解备注分离**：备注与页面文字不重复，补过渡与追问证据。
 
 ## 文件结构
 
 | 路径 | 作用 |
 |-|-|
-| `SKILL.md` | Skill 主体 |
-| `scripts/build_figure.py` | 构建器：spec.json → SVG/PDF/PNG + element_map + export_report |
-| `scripts/verify_figure.py` | **回读核对**：箭头几何方向、实体覆盖、逐字引文、画布边界、字体 |
-| `scripts/init_result.py` | 先落盘 result.json |
-| `scripts/finalize_result.py` | 组装完整 result.json（含回读核对报告） |
-| `scripts/verify_result.py` | 自检 result.json |
-| `scripts/contract_fields.json` | result.json 必填字段 |
-| `examples/spec_example.json` | 最小调用示例（标注为示例） |
-
-## 怎么用
-
-```bash
-python scripts/init_result.py --case-id CASE_ID --out output/result.json
-python scripts/build_figure.py --spec spec.json --out output
-python scripts/verify_figure.py --svg output/graphical_abstract.svg --map output/element_map.json --sources sources.json --out output/issues.json
-python scripts/finalize_result.py --spec spec.json --export output/export_report.json --issues output/issues.json --out output/result.json
-python scripts/verify_result.py output/result.json
-```
-
-依赖：Python 3 标准库；PDF/PNG 导出需要 `matplotlib` + `Pillow`（缺失时降级）。
-
-## 交付标准（对应评分）
-
-- **四要素完整**：问题→方法→结果→结论单页呈现，阅读顺序清晰。
-- **可编辑源文件**：分层 SVG + PDF/PNG 导出件。
-- **逐字引文**：每个元素 `source.quote` 原文引用，回读核对验证引文在材料里。
-- **回读核对**：箭头几何方向、实体覆盖、画布边界经机器验证，`n_errors=0`。
+| `SKILL.md` | Skill 主体（抽取规则） |
+| `scripts/build_deck.py` | 生成结构化幻灯片内容清单 + result.json |
+| `examples/deck_plan_example.json` | 最小调用示例（标注为示例） |
 
 ## 适用与不适用
 
-适用：论文图形摘要、汇报单页图、研究问题-方法-结果-结论概览图。
-不适用：统计图表数值计算、海报封面版式设计、艺术插画美化。
+适用：答辩、组会、学术会议汇报的论文转 PPT。
+不适用：论文正文写作、数据图表数值计算、海报版式设计。

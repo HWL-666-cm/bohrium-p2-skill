@@ -1,83 +1,92 @@
 ---
-name: graphical-abstract-builder
-description: 面向「图形摘要」任务的 Agent Skill：依据研究材料生成单页「问题—方法—结果—结论」四要素图形摘要，保证科学实体、箭头方向、数据编码与图例正确，并做生成后的回读核对（箭头几何方向、逐字引文、画布边界）。当用户要为论文/汇报生成单页图形摘要，需要可编辑源文件与合规导出件，并要求每个元素可回溯来源时使用。输出含可编辑 SVG 源文件、PDF/PNG 导出件、逐字引文清单与回读核对报告。
+name: paper-to-academic-ppt
+description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论文转成主线成立、页序可讲、可在目标模板中交付的学术 PPT。当用户要把论文转成答辩/组会/会议汇报 PPT，需要提取论文主线、分层信息、保留图表引用证据、生成讲解备注时使用。核心是「图表引用准确」——每页引用的图/表编号、图注、单位必须与论文原文一致，绝不张冠李戴。输出含可编辑 PPT 源文件与逐页讲解备注。
 ---
 
-# 图形摘要（Graphical Abstract）
+# 论文转学术 PPT
 
-> 执行铁律：图中每个科学实体、关系、数值、引文都必须来自 `/input/case.json` 与材料原文，禁止补造。你的工作是**抽取真实内容**，布局/渲染/导出/回读核对交给随 Skill 提供的确定性脚本。
-> 本题焦点：四要素「问题→方法→结果→结论」阅读顺序清晰；箭头方向正确；每个元素带逐字引文；生成后回读核对箭头几何方向。
+> 执行铁律：页面上的每个数字、单位、方法名、结论、图表编号都必须来自论文原文，禁止补造。图表的编号、图注、单位必须与论文一致。**示意图不是实验数据，他人结果不是本文结果。**
+> 本题焦点：提取论文主线讲故事，不是把段落切块贴进页面；每页引用的图表要能回溯到论文具体的图/表/章节/页码。
 
-## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
+## 1. 工作流程（严格按顺序）
 
-1. **先落盘**：运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`。
-2. **读真实输入**：打开 `/input/case.json` 与材料。若 case.json 有 `output_contract`，`result.json` 逐字保留其字段键名并回填 `case_id`。
-3. **抽取四要素**：从材料抽「问题、方法、结果、结论」四个面板的内容，每个实体/关系带 `source`（`file` + `locator` + `quote` 逐字引文）。逐字引文是硬门槛——引不出来就标不确定，不编造。
-4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_figure.py --spec /app/work/spec.json --out /app/output`。
-5. **回读核对（核心得分点）**：运行 `python /skills/weekly-skill/scripts/verify_figure.py --svg /app/output/graphical_abstract.svg --map /app/output/element_map.json --sources /app/work/sources.json --out /app/output/issues.json`。检查箭头几何方向、实体覆盖、逐字引文、画布边界、字体。`issues.json` 里 `n_errors` 必须为 0，否则修复后重跑。
-6. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --export /app/output/export_report.json --issues /app/output/issues.json --out /app/output/result.json`。
-7. **自检**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`。
+### 第 1 步：读论文，定主线
+打开 `/input/case.json` 与论文材料（PDF 要真解析，不按标签臆测）。确认硬约束：页数上限、目标模板（有母版用母版）、听众与时长。
 
-## 2. spec.json 格式
+提取论文主线四要素，形成页序可讲的叙事骨架：
+- **问题**：论文要解决什么（一句话的痛点）；
+- **做法**：核心方法/创新点（不是实现细节）；
+- **关键证据**：支撑结论的核心图/表/数据；
+- **结论**：观点 + 证据强度 + 局限。
+
+### 第 2 步：写转写规划 `/app/work/deck_plan.json`
+每页一个主张，结构：
 
 ```json
 {
-  "case_id": "<回填>",
-  "title": "<图形摘要标题>",
-  "panels": [
-    { "id": "question", "title": "问题" },
-    { "id": "method", "title": "方法" },
-    { "id": "result", "title": "结果" },
-    { "id": "conclusion", "title": "结论" }
-  ],
-  "entities": [
-    { "id": "e1", "label": "<实体名>", "panel": "question", "index": 0,
-      "source": { "file": "材料文件", "locator": "第2段", "quote": "<原文逐字引用>" } }
-  ],
-  "relations": [
-    { "id": "r1", "from": "e1", "to": "e2",
-      "source": { "file": "材料文件", "locator": "第3段", "quote": "<原文逐字引用>" } }
-  ],
-  "uncertainties": [],
-  "human_review_items": [],
-  "change_log": []
+  "case_id": "<从 case.json 回填>",
+  "title": "<汇报标题>",
+  "slides": [
+    {
+      "no": 1,
+      "claim": "这一页的唯一主张（一句话）",
+      "points": ["要点1", "要点2"],
+      "figures": [
+        { "ref": "Fig.3", "caption": "原文图注", "unit": "原文单位",
+          "source": "论文第3章/第6页", "is_data": true }
+      ],
+      "notes": "这一页怎么讲（不与页面文字重复）"
+    }
+  ]
 }
 ```
 
-- `panels` 固定四要素（问题/方法/结果/结论），阅读顺序从左到右。
-- 每个 `entity` 必须带 `source.quote`（原文逐字引用），这是回读核对「quote-not-in-source」检查的依据。
-- `relations` 的 `from→to` 是语义方向，构建器据此画箭头，回读核对验证箭头几何终点真的落在目标一侧。
-- `data_encoding`（可选，结果面板）：把核心结果显式映射为颜色/色阶，`items` 每类带 `label`+`value`+`unit`+`source`，构建器用**色盲安全色板**（Okabe-Ito）渲染色块与图例，回读核对验证图例颜色与 spec 一一对应、灰度对比度足够。
+`figures` 里 `is_data` 标记该图是**实验数据图**（true）还是**示意图**（false），防止把示意图当数据证据。
 
-## 3. 回读核对（本 Skill 的核心差异）
+### 第 3 步：抽图表引用（本题核心，决定「结果正确性」）
+每页引用论文图表时，必须原样保留三样，缺一不可：
+1. **编号**：Fig.3 / Table 2 / Eq.(5)，与论文一致；
+2. **图注/单位**：原样保留，不省略不改写（含样本量、显著性、误差棒含义）；
+3. **来源定位**：论文第几章/第几页，能指出来。
 
-生成图不是终点，**把图读回来验证**才是「结果可核验性」的落地：
+**张冠李戴的硬规则**：
+- 示意图（机制图、流程图）≠ 实验数据图，不能把示意当证据；
+- 他人结果 ≠ 本文结果，引用文献图必须注明"引自 [ref]"，不能当作本文数据；
+- 图注里的条件（样本量 n、显著性水平、误差棒是 SD 还是 SEM）要保留。
 
-| 检查 | 抓什么 |
-|-|-|
-| arrow-target-miss | 箭头几何终点必须落在目标节点一侧，手改方向/渲染反向都 fail |
-| entity-coverage | 图上节点都在 element_map 里，且 map 的实体都画了（无编造/无遗漏） |
-| quote-not-in-source | 逐字引文必须能在材料原文里找到 |
-| canvas-overflow | 元素不超出画布 |
-| font-small | 字号不低于阈值 |
-| legend-mismatch | 数据编码的每类颜色都在图例里出现，图例与 spec 数值编码一致 |
-| low-contrast-fill | 每个数据编码颜色对白底的对比度足够，灰度打印/色弱下可辨 |
+### 第 4 步：信息分层（不是段落切块）
+- 每页一个主张，长段落改写为可讲述的短语（3-5 个要点，不是整句搬运）；
+- 单页信息密度：一页不超过一张主图；
+- 主结论放正文，支撑细节放讲解备注。
 
-## 4. 异常处理
+### 第 5 步：生成可编辑 PPT（交给脚本）
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --out /app/output`，生成可编辑的幻灯片内容清单（每页一个主张 + 图表引用 + 讲解备注），供平台渲染成幻灯片。
+
+### 第 6 步：讲解备注（与页面分离）
+每页生成与页面**对应但不重复页面文字**的备注：说明过渡句、强调点、被追问时的补充证据。
+
+## 2. 硬规则（决定「结果正确性」，逐条遵守）
+
+- 数字、单位、方法名、结论与论文**逐字一致**，不四舍五入、不编造。
+- 图表编号与正文引用对得上：正文说 Fig.3 支撑某结论，页面就引 Fig.3，不能引成 Fig.2。
+- **示意图当数据、引用当本文**，是本题最重的错误，必须避免。
+- 结论强度与证据匹配：有文献支持写"表明"，单次实验写"提示"，推测写"可能"。
+- 每页内容能回溯到论文具体图/表/章节/页码（写进 `figures.source`）。
+
+## 3. 异常处理
 
 | 异常 | 处理 |
 |-|-|
-| 材料缺失/无法读取 | 标 `partial`/`blocked`，写明缺什么，不臆测 |
-| 引文无法逐字定位 | 在 `uncertainties` 列出，不编造引文 |
-| 箭头方向无法判断 | 不画这条关系，进 `uncertainties` |
-| 回读核对有 error | 修复模型或编辑后重跑，不手补 SVG 骗过检查 |
-| 中文字体缺失 | 构建器告警；SVG 文字仍可编辑 |
-| 预算将尽 | 保持已落盘的部分结果 |
+| 材料缺失/无法读取 | 标 partial，写明缺什么，不臆测内容 |
+| 图表无法提取（扫描件/公式为图片） | 页上留占位 + 备注说明"图未提取"，不编造图内容 |
+| PDF 加密无法解析 | 标 blocked，写明原因 |
+| 模板占位符不足 | 按主线优先保留必需页，多余内容进备注 |
+| 页数超限 | 合并支撑性细节，保住主线四要素页 |
+| 听众/时长未给 | 按"同行 + 15 分钟汇报"默认，并在 title 下注明假设 |
 
-## 5. 硬约束
+## 4. 硬约束
 
-- 交付物必须同时含可编辑 SVG 源文件 + PDF/PNG 导出件。
-- 不提交预制答案、不伪造材料中不存在的实体/引文。
-- 每个元素带逐字引文（`source.quote`）。
-- `result.json` 由脚本产出，导出检查字段填真实测量值。
-- 回读核对 `n_errors` 必须为 0 才写 `success`。
+- 交付可编辑演示文件（不是逐字稿、不是 markdown 大纲）。
+- 不伪造论文中不存在的数字/图表。
+- 每页主张可回溯回源论文。
+- 结果文件由脚本产出，抽取规则只在 SKILL.md 里，不写进脚本硬编码。
