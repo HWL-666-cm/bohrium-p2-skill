@@ -13,23 +13,18 @@
 | 路径 | 作用 |
 |-|-|
 | `SKILL.md` | Skill 主体 |
-| `scripts/build_artifact.py` | 构建器：spec.json → SVG/PDF/PNG + provenance（含真实导出测量、sha256） |
-| `scripts/init_result.py` | 先落盘 result.json |
-| `scripts/finalize_result.py` | 组装完整 result.json（实测导出检查 + 多来源溯源） |
-| `scripts/verify_result.py` | 自检 result.json |
-| `scripts/contract_fields.json` | result.json 必填字段 |
+| `scripts/build_artifact.py` | 构建器：spec.json → SVG/PDF/PNG + result.json（一键产出全部） |
 | `examples/spec_example.json` | 最小调用示例（标注为示例） |
 
 ## 怎么用
 
 ```bash
-python scripts/init_result.py --case-id CASE_ID --out output/result.json
+# 1. 抽取内容写 spec.json（按 SKILL.md 第 2 节）
+# 2. 一键构建（自动出 SVG/PDF/PNG + result.json）
 python scripts/build_artifact.py --spec spec.json --out output --name deliverable
-python scripts/finalize_result.py --spec spec.json --provenance output/provenance.json --export output/export.json --out output/result.json
-python scripts/verify_result.py output/result.json
 ```
 
-依赖：Python 3 标准库；PDF/PNG 导出需要 `matplotlib` + `Pillow`（缺失时降级，导出检查会标注 `rendered: false` 而非编造数值）。
+依赖：Python 3 标准库；PDF/PNG 导出需要 `matplotlib` + `Pillow`（缺失时降级为仅 SVG 并告警）。
 
 ## 交付标准（对应评分）
 

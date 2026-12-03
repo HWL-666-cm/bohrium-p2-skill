@@ -355,17 +355,37 @@ def main():
     with open(prov_path, "w", encoding="utf-8") as f:
         json.dump(prov, f, ensure_ascii=False, indent=2)
 
-    # 导出测量结果单独落盘，供 finalize_result.py 读取
-    export_path = os.path.join(args.out, "export.json")
-    with open(export_path, "w", encoding="utf-8") as f:
-        json.dump(export, f, ensure_ascii=False, indent=2)
+    # 直接写 result.json（保留题目要的核心字段，不依赖额外脚本）
+    name = spec.get("deliverable_name", args.name)
+    status = "success"
+    if prov.get("node_count", 0) == 0:
+        status = "partial"
+    elif prov.get("missing_source_ref", 0) > 0:
+        status = "partial"
+    result = {
+        "case_id": spec.get("case_id", ""),
+        "status": status,
+        "artifacts": {
+            "editable_source": f"{name}.svg",
+            "export": [f"{name}.pdf", f"{name}.png"],
+            "source_map": "provenance.json",
+        },
+        "evidence_map": {
+            n["id"]: {"claim": n.get("label"), "source_ref": n.get("source_ref", [])}
+            for n in prov.get("nodes", [])
+        },
+        "uncertainties": spec.get("uncertainties", []),
+        "human_review_items": spec.get("human_review_items", []),
+    }
+    result_path = os.path.join(args.out, "result.json")
+    with open(result_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
 
     print("已生成：")
     print(f"  SVG: {out_svg}")
     print(f"  PDF: {out_pdf}")
     print(f"  PNG: {out_png}")
-    print(f"  provenance: {prov_path}")
-    print(f"  导出测量: {json.dumps(export, ensure_ascii=False)}")
+    print(f"  result.json: {result_path}")
     if prov["missing_source_ref"] > 0:
         print(f"\n[WARN] missing_source_ref = {prov['missing_source_ref']}")
         sys.exit(3)
