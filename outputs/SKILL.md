@@ -10,8 +10,9 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
 
 ## 1. 工作流程（严格按顺序）
 
-### 第 1 步：读论文，定主线
-打开 `/input/case.json` 与论文材料（PDF 要真解析，不按标签臆测）。确认硬约束：页数上限、目标模板（有母版用母版）、听众与时长。
+### 第 1 步：读论文，定主线 + 检查起始模板
+打开 `/input/case.json` 与论文材料（PDF 要真解析，不按标签臆测）。确认硬约束：页数上限、目标模板、听众与时长。
+**检查起始文件（核心得分点）**：列出 `/input` 下全部文件，若存在起始 PPT 模板（.pptx/.potx）或 case.json 指明待编辑的 deck，将其绝对路径写入 deck_plan.json 的 `source_template` 字段。脚本会在该模板上就地改写已有页、保留母版/版式/主题，并把原始模板副本一并交付作为可核验证据。找不到起始文件才留空（脚本从零生成）。
 
 提取论文主线四要素，形成页序可讲的叙事骨架：
 - **问题**：论文要解决什么（一句话的痛点）；
@@ -26,6 +27,8 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
 {
   "case_id": "<从 case.json 回填>",
   "title": "<汇报标题>",
+  "subtitle": "<场景/时长>",
+  "source_template": "</input 下的起始 PPT 模板路径，没有则省略>",
   "slides": [
     {
       "no": 1,
@@ -37,7 +40,8 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
       ],
       "notes": "这一页怎么讲（不与页面文字重复）"
     }
-  ]
+  ],
+  "qa": [ { "q": "追问", "a": "回答" } ]
 }
 ```
 
@@ -60,7 +64,7 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
 - 主结论放正文，支撑细节放讲解备注。
 
 ### 第 5 步：生成可编辑 PPT（交给脚本）
-运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --out /app/output`，生成可编辑的幻灯片内容清单（每页一个主张 + 图表引用 + 讲解备注），供平台渲染成幻灯片。
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --out /app/output --name talk`，生成**可编辑的 .pptx 演示文件**（每页标题、要点、图表引用、讲解备注写进备注栏，末尾加证据映射页）。这是本题的核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
 
 ### 第 6 步：讲解备注（与页面分离）
 每页生成与页面**对应但不重复页面文字**的备注：说明过渡句、强调点、被追问时的补充证据。

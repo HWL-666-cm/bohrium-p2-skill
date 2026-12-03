@@ -10,11 +10,13 @@
 
 ```bash
 # 1. 读论文，写 deck_plan.json（按 SKILL.md 第 2 步的字段）
-# 2. 生成幻灯片内容清单
-python scripts/build_deck.py --plan deck_plan.json --out output/
+# 2. 生成可编辑 PPTX
+python scripts/build_deck.py --plan deck_plan.json --out output/ --name talk
 ```
 
-依赖：仅 Python 3 标准库。
+依赖：Python 3 + python-pptx（生成 .pptx；缺 python-pptx 时降级为 slides.md 并告警）。
+
+产物：`talk.pptx`（可编辑、可播放、含每页讲解备注 + 末尾证据映射页）。
 
 ## 做得对的关键（对应评分）
 
