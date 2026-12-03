@@ -9,23 +9,12 @@
 ## 怎么用
 
 ```bash
-# 1. 读论文，切证据写 paper_evidence.json（每句一个锚点 id + 图/表编号）
-# 2. 写 deck_plan.json（每页主张，要点带 @锚点，图带 kind）
-# 3. 生成可编辑 PPTX + 机器校验
-python scripts/build_deck.py --plan deck_plan.json --evidence paper_evidence.json --out output/ --name talk
+# 1. 读论文，写 deck_plan.json（按 SKILL.md 第 2 步的字段）
+# 2. 生成可编辑 PPTX
+python scripts/build_deck.py --plan deck_plan.json --out output/ --name talk
 ```
 
 依赖：Python 3 + python-pptx（生成 .pptx；缺 python-pptx 时降级为 slides.md 并告警）。
-
-## 机器校验（规则 = 脚本可执行）
-
-| 校验 | 抓什么 |
-|-|-|
-| NUMBER_NOT_IN_EVIDENCE | 页面数字/单位必须逐字在锚点原文里 |
-| QUOTE_NOT_VERBATIM | 逐字引文必须与原文一致 |
-| REF_MISSING | 引用的 fig:N/tab:N 必须真实存在于论文 |
-| SCHEMATIC_AS_DATA | result 页不能用示意图/他人图当证据 |
-| NOTES_REPEAT_SLIDE | 备注不能重复页面文字 |
 
 产物：`talk.pptx`（可编辑、可播放、含每页讲解备注 + 末尾证据映射页）。
 

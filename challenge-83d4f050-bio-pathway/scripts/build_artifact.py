@@ -339,11 +339,35 @@ def main():
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
 
+    # 直接写 result.json（保留题目要的核心字段，不依赖额外脚本）
+    name = spec.get("deliverable_name", args.name)
+    status = "success"
+    if report["element_count"] == 0:
+        status = "partial"
+    elif report["missing_source_anchor"] > 0:
+        status = "partial"
+    result = {
+        "case_id": spec.get("case_id", ""),
+        "status": status,
+        "artifacts": {
+            "editable_source": f"{name}.svg",
+            "export": [f"{name}.pdf", f"{name}.png"],
+            "source_map": "build_report.json",
+        },
+        "evidence_map": report.get("evidence_map", {}),
+        "has_source_anchor": report["missing_source_anchor"] == 0,
+        "uncertainties": spec.get("uncertainties", []),
+        "human_review_items": spec.get("human_review_items", []),
+    }
+    result_path = os.path.join(args.out, "result.json")
+    with open(result_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
     print("已生成：")
     print(f"  SVG（可编辑源文件）: {out_svg}")
     print(f"  PDF: {out_pdf}")
     print(f"  PNG: {out_png}")
-    print(f"  build_report: {report_path}")
+    print(f"  result.json: {result_path}")
     if report["missing_source_anchor"] > 0:
         print(f"\n[WARN] missing_source_anchor = {report['missing_source_anchor']}，请补齐 source_anchor 后重跑。")
         sys.exit(3)

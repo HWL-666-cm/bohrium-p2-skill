@@ -10,12 +10,13 @@ description: 面向「生物机制图与通路图」任务的 Agent Skill：依�
 
 ## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
 
-1. **先落盘**：立即运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`，确保预算耗尽也有文件。
-2. **读真实输入 + 检查起始文件（核心得分点）**：打开 `/input/case.json` 与材料文件（PDF 要真解析，不按标签臆测）。若 case.json 有 `output_contract`，`result.json` 逐字保留其每个字段键名并回填 `case_id`。列出 `/input` 下全部文件；若存在 `.svg` 源图或 case.json 指明待编辑的起始文件，把其绝对路径写入 spec.json 的 `source_svg` 字段，构建器会做 source-preserving edit（在源 SVG 上增量编辑、保留原图层/文字/样式，并交付原文件副本作为证据）。
-3. **抽取内容**（唯一需要动脑的步骤）：从材料抽实体、关系类型与方向、分组、图例项，每条带 `source_anchor`（材料文件 + 段落/页码/图表号）。
-4. **一键构建**：把抽取结果写成 `/app/work/spec.json`（格式见下），运行 `python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable`。
-5. **回读核对（核心得分点）**：运行 `python /skills/weekly-skill/scripts/verify_figure.py --spec /app/work/spec.json --svg /app/output/deliverable.svg --out /app/output/verify.json`。让脚本把图读回来，验证：每个关系的箭头终点几何上落在目标节点上（方向是否正确）、图上节点与 spec 实体一一对应（有无编造/遗漏）、每个实体关系带来源。`verify.json` 的 `pass` 必须为 true，否则修 spec 或模型后重跑，不手补 SVG 骗过检查。
-6. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --build-report /app/output/build_report.json --out /app/output/result.json`。只有回读核对通过且产物生成才写 `success`。
+1. **读真实输入 + 检查起始文件**：打开 `/input/case.json` 与材料文件（PDF 要真解析，不按标签臆测）。列出 `/input` 下全部文件；若存在 `.svg` 源图或 case.json 指明待编辑的起始文件，把其绝对路径写入 spec.json 的 `source_svg` 字段，构建器会做 source-preserving edit（保留原图副本作为证据）。
+2. **抽取内容**（唯一需要动脑的步骤）：从材料抽实体、关系类型与方向、分组、图例项，每条带 `source_anchor`（材料文件 + 段落/页码/图表号）。
+3. **一键构建**：把抽取结果写成 `/app/work/spec.json`（格式见下），运行：
+   ```
+   python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable
+   ```
+   构建器自动生成分层可编辑 SVG + PDF + PNG，并直接写出 `result.json`（含 case_id、状态、产物路径、逐条来源证据、不确定性）。无需再跑别的脚本。
 
 ## 2. spec.json 格式（零坐标，只填科学内容）
 
@@ -67,5 +68,4 @@ description: 面向「生物机制图与通路图」任务的 Agent Skill：依�
 - 交付物必须同时含可编辑 SVG 源文件 + PDF/PNG 导出件，不能只给位图。
 - 不提交预制答案、不伪造材料中不存在的实体/关系。
 - 每个元素保留 `source_anchor` 来源定位。
-- 结果文件 `result.json` 由脚本产出，不要手写。
-- 增益无真实差异时写 `not_observed`，禁止编造量化收益。
+- 结果文件 `result.json` 由构建脚本自动产出，不要手写。

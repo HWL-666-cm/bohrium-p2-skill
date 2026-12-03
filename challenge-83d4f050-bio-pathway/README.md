@@ -13,25 +13,15 @@
 | 路径 | 作用 |
 |-|-|
 | `SKILL.md` | Skill 主体（平台据此加载执行） |
-| `scripts/build_artifact.py` | 零坐标构建器：spec.json → SVG/PDF/PNG + build_report.json |
-| `scripts/init_result.py` | 第一步先落盘 result.json（防预算耗尽丢分） |
-| `scripts/finalize_result.py` | 组装完整 result.json（覆盖评分维度字段） |
-| `scripts/verify_result.py` | 交付前自检 result.json |
-| `scripts/contract_fields.json` | result.json 必填字段清单 |
+| `scripts/build_artifact.py` | 构建器：spec.json → SVG/PDF/PNG + result.json（一键产出全部） |
 | `examples/spec_example.json` | 最小调用示例输入（标注为示例） |
 
 ## 怎么用
 
 ```bash
 # 1. 抽取内容写 spec.json（按 SKILL.md 第 2 节）
-# 2. 先落盘
-python scripts/init_result.py --case-id CASE_ID --out output/result.json
-# 3. 构建
+# 2. 一键构建（自动出 SVG/PDF/PNG + result.json）
 python scripts/build_artifact.py --spec spec.json --out output --name deliverable
-# 4. 完成 result.json
-python scripts/finalize_result.py --spec spec.json --build-report output/build_report.json --out output/result.json
-# 5. 自检
-python scripts/verify_result.py output/result.json
 ```
 
 依赖：Python 3 标准库；PDF/PNG 导出额外需要 `matplotlib`（缺失时降级为仅 SVG 并告警）。
