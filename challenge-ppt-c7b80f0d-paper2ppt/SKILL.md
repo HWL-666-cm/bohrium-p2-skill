@@ -20,8 +20,20 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
 - **关键证据**：支撑结论的核心图/表/数据；
 - **结论**：观点 + 证据强度 + 局限。
 
-### 第 2 步：写转写规划 `/app/work/deck_plan.json`
-每页一个主张，结构：
+### 第 2 步：切证据 + 写转写规划
+先读论文，把论文正文切成可寻址的证据单元，写 `/app/work/paper_evidence.json`：
+
+```json
+{
+  "sentences": { "E001.1": "海雾预报准确率低", "E004.2": "准确率从72.1%提升到85.6%" },
+  "fig_nums": [1, 2, 5],
+  "tab_nums": [2]
+}
+```
+
+`sentences` 里每个句子一个 id（`E段落.句号`），`fig_nums`/`tab_nums` 列论文里真实存在的图/表编号。
+
+再写 `/app/work/deck_plan.json`，每页一个主张，结构：
 
 ```json
 {
@@ -32,11 +44,12 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
   "slides": [
     {
       "no": 1,
+      "role": "problem | method | result | limitation | conclusion",
       "claim": "这一页的唯一主张（一句话）",
-      "points": ["要点1", "要点2"],
+      "points": ["要点，带 @锚点 || \"逐字引文\"（可选）"],
       "figures": [
-        { "ref": "Fig.3", "caption": "原文图注", "unit": "原文单位",
-          "source": "论文第3章/第6页", "is_data": true }
+        { "ref": "fig:3", "caption": "原文图注", "unit": "原文单位",
+          "kind": "own | schematic | prior", "source": "论文位置" }
       ],
       "notes": "这一页怎么讲（不与页面文字重复）"
     }
@@ -45,26 +58,28 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
 }
 ```
 
-`figures` 里 `is_data` 标记该图是**实验数据图**（true）还是**示意图**（false），防止把示意图当数据证据。
+`figures` 里 `kind` 标记图类型：`own`（本文数据图）| `schematic`（示意图）| `prior`（引用他人图）。**result 页不能用 schematic/prior 图当证据**（脚本会校验报错）。
+
+每个 `points` 里的要点必须带 `@锚点`（`@E012.3` 句子 / `@fig:3` 图 / `@tab:2` 表 / `@p:5` 页），锚点 id 来自第 2 步生成的 `paper_evidence.json`。要点里带数字/单位时，数字必须能在锚点原文里逐字找到；带逐字引文时用 `|| "原文"` 标注。
 
 ### 第 3 步：抽图表引用（本题核心，决定「结果正确性」）
 每页引用论文图表时，必须原样保留三样，缺一不可：
-1. **编号**：Fig.3 / Table 2 / Eq.(5)，与论文一致；
+1. **编号**：fig:3 / tab:2，与论文一致，且必须真实存在于论文（脚本校验 `REF_MISSING`）；
 2. **图注/单位**：原样保留，不省略不改写（含样本量、显著性、误差棒含义）；
-3. **来源定位**：论文第几章/第几页，能指出来。
+3. **来源定位**：精确到句子/图/表（`@锚点`）。
 
-**张冠李戴的硬规则**：
-- 示意图（机制图、流程图）≠ 实验数据图，不能把示意当证据；
-- 他人结果 ≠ 本文结果，引用文献图必须注明"引自 [ref]"，不能当作本文数据；
-- 图注里的条件（样本量 n、显著性水平、误差棒是 SD 还是 SEM）要保留。
+**张冠李戴的硬规则**（脚本逐条校验，不止是文字要求）：
+- 示意图（schematic）≠ 实验数据图（own），result 页不能用示意图当证据（`SCHEMATIC_AS_DATA`）；
+- 他人结果（prior）≠ 本文结果（own）；
+- 页面里的数字/单位必须逐字在锚点原文里（`NUMBER_NOT_IN_EVIDENCE`）；
 
 ### 第 4 步：信息分层（不是段落切块）
 - 每页一个主张，长段落改写为可讲述的短语（3-5 个要点，不是整句搬运）；
 - 单页信息密度：一页不超过一张主图；
 - 主结论放正文，支撑细节放讲解备注。
 
-### 第 5 步：生成可编辑 PPT（交给脚本）
-运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --out /app/output --name talk`，生成**可编辑的 .pptx 演示文件**（每页标题、要点、图表引用、讲解备注写进备注栏，末尾加证据映射页）。这是本题的核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
+### 第 5 步：生成可编辑 PPT + 机器校验（交给脚本）
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --evidence /app/work/paper_evidence.json --out /app/output --name talk`。脚本会：①切证据索引；②逐条校验（数字逐字、引文逐字、图号存在、示意图当数据、备注重复）；③生成**可编辑的 .pptx 演示文件**。有 `ERROR` 必须修复后重跑，不忽略校验直接交。
 
 ### 第 6 步：讲解备注（与页面分离）
 每页生成与页面**对应但不重复页面文字**的备注：说明过渡句、强调点、被追问时的补充证据。
