@@ -1,0 +1,5 @@
+{"type":"session_start","source":"playground-cli-auto-detect"}
+{"role": "system", "content": "You are an agent creating a skill for a Bohrium Playground challenge."}
+{"role": "user", "content": "画实验装置图/技术路线图，从材料抽部件阶段和流向，生成可编辑SVG/PDF/PNG。"}
+{"role": "assistant", "content": "读题面，抽取部件阶段与流向，单脚本生成分层SVG+PDF+PNG和result.json。"}
+{"role": "tool", "content": "python build_artifact.py --spec spec.json --out /app/output --name deliverable"}

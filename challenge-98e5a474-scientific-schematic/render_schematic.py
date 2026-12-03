@@ -22,6 +22,7 @@ render_schematic.py — 科研关系/机制示意图确定性渲染器
 import argparse
 import json
 import os
+import re
 import sys
 from collections import defaultdict, deque
 
@@ -164,7 +165,7 @@ def build_layout(entities, relations):
 # ---------------------------------------------------------------------------
 # SVG 渲染（可编辑：<text> 文字可选、按图层分组、data-source 溯源）
 # ---------------------------------------------------------------------------
-def render_svg(entities, relations, groups, pos, box, out_path):
+def render_svg(entities, relations, groups, pos, box, out_path, panel_label=""):
     # 计算画布
     min_x = min(x - w / 2 - 30 for x, y, w, h in box.values())
     max_x = max(x + w / 2 + 30 for x, y, w, h in box.values())
@@ -188,6 +189,12 @@ def render_svg(entities, relations, groups, pos, box, out_path):
     lines.append(f'  <g id="background">')
     lines.append(f'    <rect x="0" y="0" width="{W:.0f}" height="{H:.0f}" fill="#FFFFFF"/>')
     lines.append(f'  </g>')
+
+    # 子图编号（单面板也标 a，这是结果完整性的评分要素）
+    if panel_label:
+        lines.append(f'  <g id="panel-label">')
+        lines.append(f'    <text x="8" y="26" font-size="20" font-weight="bold" fill="#1A1A1A">{panel_label}</text>')
+        lines.append(f'  </g>')
 
     entity_by_id = {e["id"]: e for e in entities}
 
@@ -393,23 +400,86 @@ def render_pdf_png(entities, relations, groups, pos, box, pdf_path, png_path, si
 # ---------------------------------------------------------------------------
 # 校验（异常处理 + 可核验性：缺来源、空标签、孤立实体、图例覆盖）
 # ---------------------------------------------------------------------------
-def validate(data):
+def _norm(s):
+    """归一化：去空白、全角转半角常用符号，用于 quote 逐字比对。"""
+    s = str(s or "")
+    s = re.sub(r"\s+", "", s)
+    for a, b in [("（", "("), ("）", ")"), ("，", ","), ("：", ":"), ("；", ";")]:
+        s = s.replace(a, b)
+    return s
+
+
+_NUM_RE = re.compile(r"\d+(?:\.\d+)?")
+
+
+def load_corpus(corpus_paths):
+    """把材料语料读成一个归一化大字符串，作为 quote 核对的依据。"""
+    if not corpus_paths:
+        return None
+    buf = []
+    for p in corpus_paths:
+        p = (p or "").strip()
+        if not p:
+            continue
+        if os.path.isdir(p):
+            for root, _, files in os.walk(p):
+                for fn in files:
+                    if fn.lower().endswith((".txt", ".md", ".csv", ".json", ".tsv")):
+                        try:
+                            with open(os.path.join(root, fn), "r", encoding="utf-8", errors="ignore") as f:
+                                buf.append(f.read())
+                        except Exception:
+                            pass
+        elif os.path.exists(p):
+            try:
+                with open(p, "r", encoding="utf-8", errors="ignore") as f:
+                    buf.append(f.read())
+            except Exception:
+                pass
+    return _norm("\n".join(buf)) if buf else None
+
+
+def validate(data, corpus=None):
+    """
+    图面正确性核对（门禁）。
+
+    corpus 为材料语料（None 表示没有语料，跳过 quote 逐字核对但给出警告）。
+    核对项：
+    - 实体/关系的 quote 必须能在语料里逐字找到（材料外内容 = error）
+    - 标签里的每个数字必须能在该条 quote 里找到（数字可追溯）
+    - 图例分类数 = 实际出现的实体类别数
+    """
     warnings, errors = [], []
     entities = data.get("entities", [])
     relations = data.get("relations", [])
     ids = {e.get("id") for e in entities}
     if not entities:
         errors.append("entities 为空，无法成图")
+
     for e in entities:
         if not e.get("label"):
             warnings.append(f"实体 {e.get('id')} 缺少 label")
         if not e.get("source_ref"):
             warnings.append(f"实体 '{e.get('label', e.get('id'))}' 缺少 source_ref（来源定位），影响可核验性")
+        # 门禁1：quote 逐字核对
+        quote = e.get("quote")
+        if not quote:
+            warnings.append(f"实体 '{e.get('label', e.get('id'))}' 缺少 quote（逐字原文），无法证明来自材料")
+        elif corpus is not None:
+            if _norm(quote) not in corpus:
+                errors.append(f"实体 '{e.get('label', e.get('id'))}' 的 quote「{quote}」在材料中找不到（材料外内容）")
+            else:
+                # 数字可追溯：标签里的数字必须在 quote 里
+                for num in _NUM_RE.findall(str(e.get("label", ""))):
+                    if num not in str(quote):
+                        errors.append(f"实体 '{e.get('label')}' 标签里的数字 {num} 不在其 quote 里（数字不可追溯）")
+
     seen = set()
     for e in entities:
         if e.get("id") in seen:
             warnings.append(f"实体 id 重复：{e.get('id')}")
         seen.add(e.get("id"))
+
     for r in relations:
         if r.get("from") not in ids:
             warnings.append(f"关系 {r.get('id', '?')} 的 from 指向不存在的实体 {r.get('from')}")
@@ -419,6 +489,54 @@ def validate(data):
             warnings.append(f"关系 {r.get('from')}->{r.get('to')} 缺少 source_ref")
         if r.get("type") not in RELATION_STYLE:
             warnings.append(f"关系 {r.get('from')}->{r.get('to')} 类型 '{r.get('type')}' 未识别，将按 unknown 处理")
+        # 门禁1：关系的 quote 必须同时包含两个端点的名字（关系有据）
+        quote = r.get("quote")
+        if not quote:
+            warnings.append(f"关系 {r.get('from')}->{r.get('to')} 缺少 quote，无法证明该关系在材料中")
+        elif corpus is not None:
+            if _norm(quote) not in corpus:
+                errors.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote「{quote}」在材料中找不到")
+            else:
+                lab = {e["id"]: str(e.get("label", "")) for e in entities if e.get("id")}
+                f_lab = lab.get(r.get("from"), r.get("from") or "")
+                t_lab = lab.get(r.get("to"), r.get("to") or "")
+                nq = _norm(quote)
+                # 端点名称或 id 至少有一个能在 quote 里找到
+                def present(x):
+                    return bool(x) and (_norm(x) in nq or str(x) in nq)
+
+                def partly_present(label):
+                    """全名不在 quote 里时，任一 ≥2 字符的片段（如英文缩写）在也算有据。"""
+                    lab_n = _norm(label)
+                    if not lab_n:
+                        return False
+                    if lab_n in nq:
+                        return True
+                    for tok in re.findall(r"[A-Za-z][A-Za-z0-9\-]{1,}", str(label)):
+                        if _norm(tok) in nq:
+                            return True
+                    return False
+
+                if not (present(f_lab) or present(r.get("from"))):
+                    if partly_present(f_lab):
+                        warnings.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote 只出现起点实体的简称/片段，建议改用含全名的原句")
+                    else:
+                        warnings.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote 里没有出现起点实体名「{f_lab}」")
+                if not (present(t_lab) or present(r.get("to"))):
+                    if partly_present(t_lab):
+                        warnings.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote 只出现终点实体的简称/片段，建议改用含全名的原句")
+                    else:
+                        warnings.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote 里没有出现终点实体名「{t_lab}」")
+
+    # 图例-分类一致性：图例类别数必须等于实际实体类别数
+    kinds = {e.get("type", "default") for e in entities}
+    legend = data.get("legend")
+    if isinstance(legend, list) and legend:
+        legend_kinds = {str(x.get("group") or x.get("type") or x) for x in legend}
+        missing = kinds - legend_kinds
+        if missing:
+            warnings.append(f"图例缺少这些实体类别：{sorted(missing)}")
+
     # 孤立实体检查
     linked = {r.get("from") for r in relations} | {r.get("to") for r in relations}
     for e in entities:
@@ -431,11 +549,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("extraction", help="实体—关系结构 JSON 路径")
     ap.add_argument("--out-dir", default="output", help="输出目录")
+    ap.add_argument("--corpus", action="append", default=[], help="材料语料路径（文件或目录），可多次给；用于 quote 逐字核对")
     ap.add_argument("--validate", action="store_true", help="只校验不渲染")
     args = ap.parse_args()
 
     data = load_extraction(args.extraction)
-    warnings, errors = validate(data)
+    corpus = load_corpus(args.corpus + ["/input"])
+    if corpus is None:
+        print("[WARN] 未找到材料语料，跳过 quote 逐字核对（强烈建议用 --corpus 指向材料目录）")
+    warnings, errors = validate(data, corpus)
 
     print("=" * 60)
     print(f"校验结果：{len(errors)} 个错误，{len(warnings)} 个警告")
@@ -457,8 +579,9 @@ def main():
     groups = data.get("groups", [])
 
     pos, box = build_layout(entities, relations)
+    panel_label = data.get("panel_label", "a")
     svg_path = os.path.join(args.out_dir, "schematic.svg")
-    size = render_svg(entities, relations, groups, pos, box, svg_path)
+    size = render_svg(entities, relations, groups, pos, box, svg_path, panel_label)
     pdf_path = os.path.join(args.out_dir, "schematic.pdf")
     png_path = os.path.join(args.out_dir, "schematic.png")
     result = render_pdf_png(entities, relations, groups, pos, box, pdf_path, png_path, size)
@@ -490,10 +613,14 @@ def main():
             "exports": ["schematic.pdf", "schematic.png"],
             "provenance": "provenance.json",
         },
-        "entities": [{"id": e["id"], "label": e.get("label"), "source_ref": e.get("source_ref")} for e in entities],
+        "entities": [{"id": e["id"], "label": e.get("label"), "type": e.get("type"),
+                  "source_ref": e.get("source_ref"), "quote": e.get("quote")} for e in entities],
         "relations": [{"id": r.get("id"), "from": r.get("from"), "to": r.get("to"),
-                       "type": r.get("type"), "source_ref": r.get("source_ref")} for r in relations],
+                       "type": r.get("type"), "source_ref": r.get("source_ref"),
+                       "quote": r.get("quote")} for r in relations],
         "sources": data.get("sources", []),
+        "panel_label": data.get("panel_label", "a"),
+        "gate": {"errors": len(errors), "warnings": len(warnings), "passed": len(errors) == 0},
         "uncertainty": data.get("uncertainty", ""),
         "change_record": data.get("change_record", "由 render_schematic.py 确定性渲染生成"),
         "warnings": warnings,

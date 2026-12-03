@@ -6,7 +6,7 @@
     {
       "id": "rtk",
       "label": "受体酪氨酸激酶 RTK",
-      "source_ref": "示例材料·图1 膜受体"
+      "source_ref": "示例材料·第1段"
     },
     {
       "id": "ras",
@@ -71,5 +71,7 @@
       "source_ref": "示例材料·第3段"
     }
   ],
-  "warnings": []
+  "warnings": [
+    "关系 rtk->ras 的 quote 只出现起点实体的简称/片段，建议改用含全名的原句"
+  ]
 }

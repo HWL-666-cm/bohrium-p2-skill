@@ -26,34 +26,55 @@ description: 从科研材料（论文文字/数据表/草图描述）抽取实�
 
 ```json
 {
+  "case_id": "从 case.json 取",
   "title": "图标题（简短，来自材料主题）",
+  "panel_label": "a",
   "groups": [
     { "label": "细胞膜", "members": ["rtk"] }
   ],
   "entities": [
-    { "id": "rtk", "label": "受体酪氨酸激酶 RTK", "type": "receptor", "source_ref": "材料·图1" }
+    { "id": "rtk", "label": "受体酪氨酸激酶 RTK", "type": "receptor",
+      "source_ref": "材料·第1段", "quote": "受体酪氨酸激酶 RTK 位于细胞膜上" }
   ],
   "relations": [
-    { "id": "r1", "from": "rtk", "to": "ras", "type": "activation", "label": "激活", "source_ref": "材料·第2段" }
+    { "id": "r1", "from": "rtk", "to": "ras", "type": "activation", "label": "激活",
+      "source_ref": "材料·第2段", "quote": "RTK 激活 Ras" }
   ]
 }
 ```
 
 **抽取硬规则（决定"结果正确性"15 分）**：
+- 每个 `entity` 和 `relation` **必须带 `quote`——从材料原文逐字摘的句子**（这是本 Skill 最重要的一条）。门禁会逐字核对：quote 在材料里找不到 = 该元素是材料外编造，直接报 error。
+- 实体标签里出现的**每个数字**（浓度、时间、剂量、数值）必须能在它自己的 quote 里找到，否则报错。
+- 关系 quote 里必须能看到起点和终点实体的名字（用简称也可，但建议用含全名的原句）。
 - `entity.type` 只能取：`gene / protein / complex / small_molecule / receptor / kinase / tf / cell / compartment`（其他统一 `default`）。
 - `relation.type` 只能取：`activation / inhibition / binding / phosphorylation / modification / transport / regulation / unknown`。**方向必须与材料一致**：抑制是抑制、激活是激活，上下游不可颠倒；拿不准方向时用 `regulation` 或 `unknown`，并在 `label` 里注明"方向未定"，**绝不臆测方向**。
-- 每个 `entity` 和 `relation` 必须填 `source_ref`（来源定位：段落号/图号/表号），这是可核验性评分依据。
+- **包含关系（A 由 B、C 组成 / A 内含 B）用 `groups`，不能画成箭头**——包含是"装在里面"，不是"流向"。
 - **不存在的实体/关系不得写入**。材料没提到的基因名、浓度、时间点、单位一律不出现。
-- 若材料里的关系既有激活又有抑制，务必分别建模，不要把"抑制"画成"激活"。
 
-### 第 3 步：确定性渲染（交给脚本，不要手写 SVG）
-- 运行 `python render_schematic.py extraction.json --out-dir /app/output/<case_id>/`
-- 脚本会确定性生成：`schematic.svg`（可编辑源文件）、`schematic.pdf`（矢量/字体嵌入）、`schematic.png`（预览）、`provenance.json`（溯源清单）。
-- **为什么交给脚本**：LLM 手写 SVG 极易画错坐标、把文字转曲、图例错配。脚本把箭头方向、图例配色、字体嵌入、图层分组都做成确定性映射，这是本 Skill 的核心方法改进。不要绕开脚本手写 SVG。
+**反向清点（漏实体是最常见的失分点，务必做）**：
+清单写完后倒过来查一遍——通读材料时看到的每个具名实体、每次相互作用、每个数值与单位，逐一确认在清单里有一行。**材料里出现但决定不入图的，也要在 `uncertainty` 里登记"不入图+原因"，不得静默遗漏。** 图面元素数应 ≥ 清单里"入图"的条数。
 
-### 第 4 步：校验与如实汇报
-- 运行 `python render_schematic.py extraction.json --validate`，检查是否有"缺来源/孤立实体/关系指向不存在实体"等警告。
-- 把渲染结果、警告、字体使用情况写入 `/app/output/<case_id>/result.json`（见下）。
+### 第 3 步：门禁校验（必须先过，再渲染）
+```bash
+python render_schematic.py extraction.json --corpus /input --validate
+```
+门禁逐条核对（有 error 时退出码非 0，**必须修 spec 重跑，不得渲染未通过的 spec**）：
+- 每个实体/关系的 `quote` 必须能在材料语料里**逐字找到**（找不到 = 材料外内容 → error）；
+- 实体标签里的每个数字必须能在其 quote 里找到（数字不可追溯 → error）；
+- 关系 quote 里应出现起点/终点实体名（否则告警）；
+- 图例类别数 = 实际实体类别数；关系端点存在；无孤立节点。
+
+### 第 4 步：确定性渲染（交给脚本，不要手写 SVG）
+```bash
+python render_schematic.py extraction.json --corpus /input --out-dir /app/output/<case_id>/
+```
+脚本确定性生成：`schematic.svg`（可编辑源文件，含 `panel-label` 子图编号与命名图层）、`schematic.pdf`（矢量/字体嵌入）、`schematic.png`（预览）、`provenance.json`（逐条溯源清单）、`result.json`。
+
+**为什么交给脚本**：LLM 手写 SVG 极易画错坐标、把文字转曲、图例错配。脚本把箭头方向、图例配色、字体嵌入、图层分组、子图编号都做成确定性映射。**不要绕开脚本手写 SVG，也不要手工修图——改 spec 重跑。**
+
+### 第 5 步：如实汇报
+- 把渲染结果、门禁结果、字体使用情况写入 `result.json`（脚本自动产出）。
 - 输出必须诚实：成功/部分成功/失败要区分；部分成功要写清局限（哪些实体/关系未能确定、为什么）。
 
 ## 3. 输出契约（result.json）
