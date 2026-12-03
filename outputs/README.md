@@ -1,48 +1,39 @@
-# 实验装置与技术路线图 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
+# 学术 PPT 模板与格式适配 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
 
-第四题「实验装置与技术路线图」参赛作品。
+第九题「学术 PPT 模板与格式适配」参赛作品。
 
 ## 这个 Skill 是什么
 
-把来源材料（装置清单、工艺描述、研究方法段落）抽取成「部件/阶段 + 流向/依赖」结构，再用确定性构建器渲染成可编辑的装置图或技术路线图，保证流向方向、接口对应、阶段推进顺序正确，并保留每个元素的多来源溯源。
+加载组织方给的 .pptx/.potx 模板，用它的母版、版式与占位符装论文内容——主题字体、主题色、页脚、页码自然继承。每页记录用了哪个版式、哪些占位符，作为"模板真实套用"的可查证据。
 
-支持两种模式：`apparatus`（装置结构图）、`route`（技术路线图，阶段自动编号）。
+## 怎么用
+
+```bash
+# 1. 先看模板有哪些版式和占位符
+python scripts/build_from_template.py --template 模板.pptx --inspect
+# 2. 写 plan.json（layout 填真实版式名）
+# 3. 在模板上生成
+python scripts/build_from_template.py --template 模板.pptx --plan plan.json --out output --name deck
+```
+
+依赖：Python 3 + python-pptx。
+
+## 做得对的关键
+
+- **真套模板**：加载模板、清示例页但保留母版/版式，每页按指定版式新建。
+- **继承可查**：`result.json` 的 `template_evidence` 记录每页版式名+序号+填充的占位符。
+- **溢出靠减字数**，不靠压小字号；超了列入 `overflow_warnings`。
+- **每页带论文定位**（`source`）。
 
 ## 文件结构
 
 | 路径 | 作用 |
 |-|-|
 | `SKILL.md` | Skill 主体 |
-| `scripts/build_artifact.py` | 构建器：spec.json → SVG/PDF/PNG + result.json（一键产出全部） |
-| `examples/spec_example.json` | 最小调用示例（标注为示例） |
-
-## 怎么用
-
-```bash
-# 1. 抽取内容写 spec.json（每个节点/边带逐字 quote）
-# 2. 门禁校验 + 一键构建（门禁不过会停止渲染）
-python scripts/build_artifact.py --spec spec.json --corpus /input --out output --name deliverable
-```
-
-依赖：Python 3 标准库；PDF/PNG 导出需要 `matplotlib` + `Pillow`（缺失时降级为仅 SVG 并告警）。
-
-## 门禁校验（规则 = 脚本可执行）
-
-| 检查 | 说明 |
-|-|-|
-| 节点/边 quote 逐字核对 | quote 在材料里找不到 = 材料外编造，报 error 并停止渲染 |
-| 数字可追溯 | 节点标签里的每个数字必须能在其 quote 里找到 |
-| 边有据 | 边 quote 里应出现起点/终点节点名 |
-| 端点存在 / 无孤立节点 | 结构完整性 |
-
-## 交付标准（对应评分）
-
-- **结构正确**：流向方向不反、无断头箭头、部件接口对应、阶段推进顺序清晰。
-- **可编辑源文件**：分层 SVG（含 `panel-label` 子图编号）+ PDF/PNG 导出件。
-- **逐条溯源**：每个节点/边带 `quote`（逐字原文）与 `source_ref`，写进 `result.json` 的 `evidence_map` 与门禁结果。
-- **异常不崩**：渲染失败时也写出 `result.json` 并如实标 `failed`；缺 matplotlib 降级为仅 SVG。
+| `scripts/build_from_template.py` | 模板套用 + 继承证据 + 溢出检查 |
+| `examples/plan_example.json` | 最小调用示例（标注为示例） |
 
 ## 适用与不适用
 
-适用：实验装置结构图、工艺流程、技术路线图、研究路线图。
-不适用：统计图表数值计算、海报封面版式设计、艺术插画美化。
+适用：在既定模板里做学术汇报、母版版式继承、版式约束与一致性。
+不适用：论文正文写作、数据图表数值计算、原创模板设计。
