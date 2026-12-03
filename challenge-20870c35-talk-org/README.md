@@ -13,18 +13,19 @@
 | 路径 | 作用 |
 |-|-|
 | `SKILL.md` | Skill 主体（组织规则） |
-| `scripts/build_deck.py` | 把 talk_plan.json 生成结构化幻灯片内容清单 |
+| `scripts/build_deck.py` | 把 talk_plan.json 生成可编辑 PPTX |
 | `examples/talk_plan_example.json` | 最小调用示例（标注为示例） |
 
 ## 怎么用
 
 ```bash
 # 1. 读材料，写 talk_plan.json（按 SKILL.md 第 2 步）
-# 2. 生成幻灯片内容
-python scripts/build_deck.py --plan talk_plan.json --out output/
+# 2. 生成可编辑 PPTX
+python scripts/build_deck.py --plan talk_plan.json --out output/ --name talk
 ```
 
-依赖：仅 Python 3 标准库。
+依赖：Python 3 + python-pptx（生成 .pptx；缺 python-pptx 时降级为 slides.md 并告警）。
+产物：`talk.pptx`（可编辑、可播放、含每页讲解备注 + 末尾证据映射页）。
 
 ## 交付标准（对应评分）
 

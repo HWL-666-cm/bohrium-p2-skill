@@ -48,8 +48,8 @@ description: 面向「学术汇报内容组织」任务的 Agent Skill：把一�
 - 用图/表代替文字，图表必须标注它支撑哪个主张；
 - 结论强度必须和证据匹配：有文献支持写 strong，单次实验写 moderate，推测写 weak。
 
-### 第 5 步：生成可编辑幻灯片（交给脚本）
-运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk`，生成可编辑的幻灯片源文件（文字可编辑、按 talk_plan 的 slide 结构组织）。
+### 第 5 步：生成可编辑 PPT（交给脚本）
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk`，生成**可编辑的 .pptx 演示文件**（每页主张 + 证据 + 证据强度 + 讲解备注写进备注栏，末尾加证据映射页）。这是本题核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
 
 ### 第 6 步：问答准备
 在最后一页或备注里写 3-5 个预判追问，每个附一句口径一致的回答，指向能支撑回答的页面。
