@@ -19,19 +19,28 @@
 ## 怎么用
 
 ```bash
-# 1. 抽取内容写 spec.json（按 SKILL.md 第 2 节）
-# 2. 一键构建（自动出 SVG/PDF/PNG + result.json）
-python scripts/build_artifact.py --spec spec.json --out output --name deliverable
+# 1. 抽取内容写 spec.json（每个节点/边带逐字 quote）
+# 2. 门禁校验 + 一键构建（门禁不过会停止渲染）
+python scripts/build_artifact.py --spec spec.json --corpus /input --out output --name deliverable
 ```
 
 依赖：Python 3 标准库；PDF/PNG 导出需要 `matplotlib` + `Pillow`（缺失时降级为仅 SVG 并告警）。
 
+## 门禁校验（规则 = 脚本可执行）
+
+| 检查 | 说明 |
+|-|-|
+| 节点/边 quote 逐字核对 | quote 在材料里找不到 = 材料外编造，报 error 并停止渲染 |
+| 数字可追溯 | 节点标签里的每个数字必须能在其 quote 里找到 |
+| 边有据 | 边 quote 里应出现起点/终点节点名 |
+| 端点存在 / 无孤立节点 | 结构完整性 |
+
 ## 交付标准（对应评分）
 
 - **结构正确**：流向方向不反、无断头箭头、部件接口对应、阶段推进顺序清晰。
-- **可编辑源文件**：分层 SVG + PDF/PNG 导出件。
-- **多来源溯源**：每个节点/边 `source_ref` 为数组，可回溯材料多处位置。
-- **可核验复现**：产物带 sha256 哈希，导出参数（dpi/像素尺寸/字体）为真实测量值。
+- **可编辑源文件**：分层 SVG（含 `panel-label` 子图编号）+ PDF/PNG 导出件。
+- **逐条溯源**：每个节点/边带 `quote`（逐字原文）与 `source_ref`，写进 `result.json` 的 `evidence_map` 与门禁结果。
+- **异常不崩**：渲染失败时也写出 `result.json` 并如实标 `failed`；缺 matplotlib 降级为仅 SVG。
 
 ## 适用与不适用
 

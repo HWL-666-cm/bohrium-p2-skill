@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from collections import defaultdict, deque
 
@@ -170,6 +171,11 @@ def render_svg(spec, out_svg):
     lines.append('  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5A6A"/></marker></defs>')
     lines.append(f'  <g id="background"><rect x="0" y="0" width="{W}" height="{H}" fill="#FFFFFF"/></g>')
 
+    # 子图编号（单面板也标 a，结果完整性的评分要素）
+    panel_label = spec.get("panel_label", "a")
+    if panel_label:
+        lines.append(f'  <g id="panel-label"><text x="8" y="26" font-size="20" font-weight="bold" fill="#1A1A1A">{panel_label}</text></g>')
+
     # 边（含编号标签）
     lines.append('  <g id="edges">')
     for i, e in enumerate(edges):
@@ -299,6 +305,104 @@ def measure_export(spec, out_svg, out_pdf, out_png):
     return result
 
 
+def _norm(s):
+    """归一化：去空白、全角转半角常用符号，用于 quote 逐字比对。"""
+    s = str(s or "")
+    s = re.sub(r"\s+", "", s)
+    for a, b in [("（", "("), ("）", ")"), ("，", ","), ("：", ":"), ("；", ";")]:
+        s = s.replace(a, b)
+    return s
+
+
+_NUM_RE = re.compile(r"\d+(?:\.\d+)?")
+
+
+def load_corpus(corpus_paths):
+    """把材料语料读成一个归一化大字符串，作为 quote 核对的依据。"""
+    if not corpus_paths:
+        return None
+    buf = []
+    for p in corpus_paths:
+        p = (p or "").strip()
+        if not p:
+            continue
+        if os.path.isdir(p):
+            for root, _, files in os.walk(p):
+                for fn in files:
+                    if fn.lower().endswith((".txt", ".md", ".csv", ".json", ".tsv")):
+                        try:
+                            with open(os.path.join(root, fn), "r", encoding="utf-8", errors="ignore") as f:
+                                buf.append(f.read())
+                        except Exception:
+                            pass
+        elif os.path.exists(p):
+            try:
+                with open(p, "r", encoding="utf-8", errors="ignore") as f:
+                    buf.append(f.read())
+            except Exception:
+                pass
+    return _norm("\n".join(buf)) if buf else None
+
+
+def gate_check(spec, corpus):
+    """
+    图面正确性门禁：内容级逐字校验。
+
+    corpus 为材料语料（None 表示无语料，跳过 quote 核对但给警告）。
+    核对：节点/边的 quote 必须逐字在材料里；标签里的数字必须能在 quote 里；
+    边 quote 里应出现两端点名字。
+    """
+    errors, warnings = [], []
+    nodes = spec.get("nodes", [])
+    edges = spec.get("edges", [])
+    ids = {n.get("id") for n in nodes}
+    if not nodes:
+        errors.append("nodes 为空，无法成图")
+
+    for n in nodes:
+        if not n.get("id"):
+            warnings.append("存在缺少 id 的节点")
+        q = n.get("quote")
+        if not q:
+            warnings.append(f"节点 '{n.get('label', n.get('id'))}' 缺少 quote（逐字原文），无法证明来自材料")
+        elif corpus is not None:
+            if _norm(q) not in corpus:
+                errors.append(f"节点 '{n.get('label', n.get('id'))}' 的 quote「{q}」在材料中找不到（材料外内容）")
+            else:
+                for num in _NUM_RE.findall(str(n.get("label", ""))):
+                    if num not in str(q):
+                        errors.append(f"节点 '{n.get('label')}' 标签里的数字 {num} 不在其 quote 里（数字不可追溯）")
+
+    lab = {n["id"]: str(n.get("label", "")) for n in nodes if n.get("id")}
+    for e in edges:
+        if e.get("from") not in ids:
+            warnings.append(f"边 {e.get('from')}->{e.get('to')} 的 from 指向不存在的节点")
+        if e.get("to") not in ids:
+            warnings.append(f"边 {e.get('from')}->{e.get('to')} 的 to 指向不存在的节点")
+        q = e.get("quote")
+        if not q:
+            warnings.append(f"边 {e.get('from')}->{e.get('to')} 缺少 quote，无法证明该流向在材料中")
+        elif corpus is not None:
+            if _norm(q) not in corpus:
+                errors.append(f"边 {e.get('from')}->{e.get('to')} 的 quote「{q}」在材料中找不到")
+            else:
+                nq = _norm(q)
+
+                def present(x, nq=nq):
+                    return bool(x) and (_norm(x) in nq or str(x) in nq)
+                for end, tag in [(e.get("from"), "起点"), (e.get("to"), "终点")]:
+                    name = lab.get(end, end or "")
+                    if not present(name):
+                        warnings.append(f"边 {e.get('from')}->{e.get('to')} 的 quote 里没有出现{tag}节点名「{name}」")
+
+    # 孤立节点
+    linked = {e.get("from") for e in edges} | {e.get("to") for e in edges}
+    for n in nodes:
+        if n.get("id") not in linked:
+            warnings.append(f"节点 '{n.get('label', n.get('id'))}' 未参与任何边（孤立）")
+    return errors, warnings
+
+
 def build_provenance(spec, out_svg):
     nodes = spec.get("nodes", [])
     edges = spec.get("edges", [])
@@ -314,9 +418,9 @@ def build_provenance(spec, out_svg):
         "edge_count": len(edges),
         "missing_source_ref": missing,
         "nodes": [{"id": n["id"], "label": n.get("label"), "kind": n.get("kind"),
-                   "source_ref": n.get("source_ref", [])} for n in nodes],
+                   "source_ref": n.get("source_ref", []), "quote": n.get("quote")} for n in nodes],
         "edges": [{"from": e.get("from"), "to": e.get("to"), "type": e.get("type"),
-                   "source_ref": e.get("source_ref", [])} for e in edges],
+                   "source_ref": e.get("source_ref", []), "quote": e.get("quote")} for e in edges],
     }
     # 产物哈希（支持独立复核"能否重跑得到同一张图"）
     with open(out_svg, "rb") as f:
@@ -328,11 +432,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--corpus", action="append", default=[], help="材料语料路径（文件或目录），可多次给；用于 quote 逐字门禁")
     ap.add_argument("--name", default="deliverable")
     args = ap.parse_args()
 
     spec = load_spec(args.spec)
     os.makedirs(args.out, exist_ok=True)
+
+    # 门禁：内容级逐字校验（error 时停止，不渲染未通过的 spec）
+    corpus = load_corpus(args.corpus + ["/input"])
+    if corpus is None:
+        print("[WARN] 未找到材料语料，跳过 quote 逐字核对（建议用 --corpus 指向材料目录）")
+    gate_errors, gate_warnings = gate_check(spec, corpus)
+    if gate_errors:
+        print("=" * 60)
+        print(f"门禁未通过：{len(gate_errors)} 个错误")
+        for e in gate_errors:
+            print(f"  [ERROR] {e}")
+        print("=" * 60)
+        print("请修正 spec（补/换逐字 quote、去掉材料外内容）后重跑。")
+        sys.exit(2)
 
     out_svg = os.path.join(args.out, f"{args.name}.svg")
     out_pdf = os.path.join(args.out, f"{args.name}.pdf")
@@ -346,11 +465,32 @@ def main():
         import shutil
         shutil.copy2(source_svg, os.path.join(args.out, "source_original.svg"))
 
-    render_svg(spec, out_svg)
-    export = measure_export(spec, out_svg, out_pdf, out_png)
-    prov = build_provenance(spec, out_svg)
+    render_error = None
+    try:
+        render_svg(spec, out_svg)
+    except Exception as ex:
+        render_error = str(ex)
+    export = {"rendered": False}
+    prov = {"node_count": len(spec.get("nodes", [])), "edge_count": len(spec.get("edges", [])),
+            "missing_source_ref": 0, "nodes": [], "edges": []}
+    if render_error is None:
+        try:
+            export = measure_export(spec, out_svg, out_pdf, out_png)
+        except Exception as ex:
+            render_error = "导出失败：%s" % ex
+        try:
+            prov = build_provenance(spec, out_svg)
+        except Exception as ex:
+            render_error = (render_error or "") + " provenance 失败：%s" % ex
+    else:
+        # 渲染都失败，至少把结构写进 provenance，供人复核
+        prov["nodes"] = [{"id": n.get("id"), "label": n.get("label"),
+                          "source_ref": n.get("source_ref", []), "quote": n.get("quote")}
+                         for n in spec.get("nodes", [])]
     prov["source_preserved"] = had_source
     prov["source_file"] = spec.get("source_svg")
+    if render_error:
+        prov["render_error"] = render_error
 
     with open(prov_path, "w", encoding="utf-8") as f:
         json.dump(prov, f, ensure_ascii=False, indent=2)
@@ -358,22 +498,32 @@ def main():
     # 直接写 result.json（保留题目要的核心字段，不依赖额外脚本）
     name = spec.get("deliverable_name", args.name)
     status = "success"
-    if prov.get("node_count", 0) == 0:
+    if render_error:
+        status = "failed"
+    elif prov.get("node_count", 0) == 0:
         status = "partial"
     elif prov.get("missing_source_ref", 0) > 0:
         status = "partial"
     result = {
         "case_id": spec.get("case_id", ""),
         "status": status,
+        "mode": spec.get("mode", "apparatus"),
         "artifacts": {
             "editable_source": f"{name}.svg",
             "export": [f"{name}.pdf", f"{name}.png"],
             "source_map": "provenance.json",
         },
         "evidence_map": {
-            n["id"]: {"claim": n.get("label"), "source_ref": n.get("source_ref", [])}
+            n["id"]: {"claim": n.get("label"), "kind": n.get("kind"),
+                      "source_ref": n.get("source_ref", []), "quote": n.get("quote")}
             for n in prov.get("nodes", [])
         },
+        "edges": [
+            {"from": e.get("from"), "to": e.get("to"), "type": e.get("type"),
+             "source_ref": e.get("source_ref", []), "quote": e.get("quote")}
+            for e in spec.get("edges", [])
+        ],
+        "gate": {"errors": 0, "warnings": len(gate_warnings), "passed": True},
         "uncertainties": spec.get("uncertainties", []),
         "human_review_items": spec.get("human_review_items", []),
     }

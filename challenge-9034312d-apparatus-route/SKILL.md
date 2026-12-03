@@ -11,12 +11,18 @@ description: 面向「实验装置图与技术路线图」任务的 Agent Skill�
 ## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
 
 1. **读真实输入 + 检查起始文件**：打开 `/input/case.json` 与材料（PDF 要真解析）。列出 `/input` 下全部文件；若存在 `.svg` 源图或待编辑起始文件，把绝对路径写入 spec.json 的 `source_svg` 字段，构建器做 source-preserving edit（保留原图副本作为证据）。
-2. **抽取内容**：抽部件/阶段、流向/依赖关系、类型与方向，每条带 `source_ref`（可多来源，数组）。
-3. **一键构建**：写 `/app/work/spec.json`，运行：
+2. **抽取内容**：抽部件/阶段、流向/依赖关系、类型与方向，**每个节点和边都必须带 `quote`——从材料原文逐字摘的句子**。
+3. **门禁校验（必须先过）**：运行
    ```
-   python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable
+   python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --corpus /input --out /app/output --name deliverable
    ```
-   构建器自动生成分层可编辑 SVG + PDF + PNG，并直接写出 `result.json`（含 case_id、状态、产物路径、逐条来源证据、不确定性）。无需再跑别的脚本。
+   脚本会先做门禁，`error` 时**停止渲染**并报出问题；修好 spec 再重跑。门禁核对：
+   - 节点/边的 `quote` 必须能在材料里**逐字找到**（找不到 = 材料外内容 → error）；
+   - 节点标签里的每个数字必须能在其 quote 里找到（数字不可追溯 → error）；
+   - 边 quote 里应出现起点/终点节点名（否则告警）。
+4. **一键构建**：门禁通过后，脚本自动生成分层可编辑 SVG + PDF + PNG，并直接写出 `result.json`（含 case_id、状态、产物路径、逐条 quote 证据、门禁结果、不确定性）。无需再跑别的脚本。
+
+**反向清点（漏部件/漏阶段是最常见的失分点，务必做）**：清单写完后倒过来查一遍——通读材料时看到的每个部件、每个阶段、每个流向、每个编号，逐一确认在清单里有一行。**材料里出现但决定不入图的，也要在 `uncertainties` 里登记"不入图+原因"，不得静默遗漏。**
 
 ## 2. spec.json 格式
 
@@ -25,12 +31,13 @@ description: 面向「实验装置图与技术路线图」任务的 Agent Skill�
   "mode": "apparatus | route",
   "case_id": "<回填>",
   "title": "<图标题>",
+  "panel_label": "a",
   "source_svg": "</input 下的起始 SVG，没有则省略>",
   "nodes": [
-    { "id": "p1", "label": "<部件/阶段名>", "kind": "device|vessel|sensor|process|stage|milestone|input|output|decision", "step_no": 1, "source_ref": ["材料文件 第2段", "材料文件 表1"] }
+    { "id": "p1", "label": "<部件/阶段名>", "kind": "device|vessel|sensor|process|stage|milestone|input|output|decision", "step_no": 1, "source_ref": ["材料文件 第2段"], "quote": "材料里逐字的一句原文" }
   ],
   "edges": [
-    { "from": "p1", "to": "p2", "type": "flow|material|energy|signal|dependency|recycle|waste|unknown", "label": "<流向词>", "source_ref": ["材料文件 第3段"] }
+    { "from": "p1", "to": "p2", "type": "flow|material|energy|signal|dependency|recycle|waste|unknown", "label": "<流向词>", "source_ref": ["材料文件 第3段"], "quote": "材料里逐字的一句原文（含两端点名）" }
   ],
   "uncertainties": [],
   "human_review_items": [],
@@ -38,6 +45,8 @@ description: 面向「实验装置图与技术路线图」任务的 Agent Skill�
 }
 ```
 
+- `quote` 是本 Skill 最重要的一条：每个节点/边都要有从材料原文逐字摘的句子，门禁会核对它是否真的在材料里——**找不到就是材料外编造，直接报 error**。
+- 节点标签里的数字（编号、年份、数值）必须能在它自己的 quote 里找到。
 - `mode=apparatus`：装置结构图，节点是部件，边是流向/装配。
 - `mode=route`：技术路线图，节点是阶段（带 `step_no` 自动编号），边是推进/依赖。
 - `kind` 决定形状（里程碑是六边形、决策是菱形、输入输出是平行四边形、传感器是椭圆）。

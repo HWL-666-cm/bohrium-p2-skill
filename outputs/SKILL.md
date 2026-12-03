@@ -1,129 +1,80 @@
 ---
-name: scientific-schematic-generator
-description: 从科研材料（论文文字/数据表/草图描述）抽取实体与关系，生成可编辑的科研关系/机制示意图（SVG 矢量源文件 + PDF/PNG 导出件），并保留每个元素的来源定位。用于把实验流程、结构关系、机制链条画成可追溯、可继续编辑、可投稿的图。适用场景：机制图、信号通路图、结构关系图、概念示意图；不适用：统计图表数值计算、海报封面版式设计、艺术插画美化。
+name: apparatus-technical-route
+description: 面向「实验装置图与技术路线图」任务的 Agent Skill：依据来源材料绘制实验装置结构图或技术路线图，保证部件名称与接口对应、流向方向正确、阶段推进顺序清晰且可编辑导出。当用户要画实验装置图、工艺流程、技术路线图、研究路线图，需要可编辑源文件与合规导出件，并要求每个部件/阶段可回溯来源时使用。输出含分层 SVG 源文件、PDF/PNG 导出件、溯源清单与结构化结果。
 ---
 
-# 科研关系/机制示意图生成 Skill
+# 实验装置图与技术路线图
 
-## 1. 本 Skill 要解决什么
+> 执行铁律：图中每个部件、阶段、流向、编号、数值都必须来自 `/input/case.json` 与材料原文，禁止补造。你的工作是**抽取真实内容**，布局/渲染/导出交给随 Skill 提供的确定性构建器。
+> 本题焦点：流向方向不反、无断头箭头、部件接口对应、阶段是推进而非并列、编号与正文可逐条对照。
 
-把一段科研材料（论文段落、数据表、草图描述）变成一张**科学上正确、可继续编辑、可逐条溯源**的关系示意图。
+## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
 
-判对的标准（按平台评分）只有三条，与"好看"无关：
-1. **正确**：图中每个实体、每条关系、每个数值与单位都能追溯回来源材料，不能有材料里不存在的基因名/浓度/时间点/单位。
-2. **一致**：箭头方向、图例、颜色映射与来源逐项一致；改了数据图能同步重绘。
-3. **可编辑可投稿**：交付**可编辑矢量源文件**（SVG，文字可选、图层可拆）+ 合规导出件（PDF 字体嵌入 / PNG 预览），不能只给位图。
+1. **读真实输入 + 检查起始文件**：打开 `/input/case.json` 与材料（PDF 要真解析）。列出 `/input` 下全部文件；若存在 `.svg` 源图或待编辑起始文件，把绝对路径写入 spec.json 的 `source_svg` 字段，构建器做 source-preserving edit（保留原图副本作为证据）。
+2. **抽取内容**：抽部件/阶段、流向/依赖关系、类型与方向，**每个节点和边都必须带 `quote`——从材料原文逐字摘的句子**。
+3. **门禁校验（必须先过）**：运行
+   ```
+   python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --corpus /input --out /app/output --name deliverable
+   ```
+   脚本会先做门禁，`error` 时**停止渲染**并报出问题；修好 spec 再重跑。门禁核对：
+   - 节点/边的 `quote` 必须能在材料里**逐字找到**（找不到 = 材料外内容 → error）；
+   - 节点标签里的每个数字必须能在其 quote 里找到（数字不可追溯 → error）；
+   - 边 quote 里应出现起点/终点节点名（否则告警）。
+4. **一键构建**：门禁通过后，脚本自动生成分层可编辑 SVG + PDF + PNG，并直接写出 `result.json`（含 case_id、状态、产物路径、逐条 quote 证据、门禁结果、不确定性）。无需再跑别的脚本。
 
-## 2. 强制工作流程（必须按顺序，不可跳步）
+**反向清点（漏部件/漏阶段是最常见的失分点，务必做）**：清单写完后倒过来查一遍——通读材料时看到的每个部件、每个阶段、每个流向、每个编号，逐一确认在清单里有一行。**材料里出现但决定不入图的，也要在 `uncertainties` 里登记"不入图+原因"，不得静默遗漏。**
 
-### 第 1 步：读真实输入，不假设内容
-- 从 `/input/case.json` 与 `task.md` 读取案例输入，读取实际提供的材料文件（PDF/文本/数据表）。
-- **禁止**根据标题或领域标签臆测内容。PDF 解析拿到的是原始 PDF，不是已抽取好的答案层，必须真正读文件。
-- 若材料缺失、无法读取、或关键信息无法判断，在结果里**如实说明**，不得补造。
-
-### 第 2 步：抽取实体、关系、分组，写结构 JSON
-从材料中抽取并写入 `extraction.json`，结构如下（字段名固定）：
+## 2. spec.json 格式
 
 ```json
 {
-  "case_id": "从 case.json 取",
-  "title": "图标题（简短，来自材料主题）",
+  "mode": "apparatus | route",
+  "case_id": "<回填>",
+  "title": "<图标题>",
   "panel_label": "a",
-  "groups": [
-    { "label": "细胞膜", "members": ["rtk"] }
+  "source_svg": "</input 下的起始 SVG，没有则省略>",
+  "nodes": [
+    { "id": "p1", "label": "<部件/阶段名>", "kind": "device|vessel|sensor|process|stage|milestone|input|output|decision", "step_no": 1, "source_ref": ["材料文件 第2段"], "quote": "材料里逐字的一句原文" }
   ],
-  "entities": [
-    { "id": "rtk", "label": "受体酪氨酸激酶 RTK", "type": "receptor",
-      "source_ref": "材料·第1段", "quote": "受体酪氨酸激酶 RTK 位于细胞膜上" }
+  "edges": [
+    { "from": "p1", "to": "p2", "type": "flow|material|energy|signal|dependency|recycle|waste|unknown", "label": "<流向词>", "source_ref": ["材料文件 第3段"], "quote": "材料里逐字的一句原文（含两端点名）" }
   ],
-  "relations": [
-    { "id": "r1", "from": "rtk", "to": "ras", "type": "activation", "label": "激活",
-      "source_ref": "材料·第2段", "quote": "RTK 激活 Ras" }
-  ]
+  "uncertainties": [],
+  "human_review_items": [],
+  "change_log": []
 }
 ```
 
-**抽取硬规则（决定"结果正确性"15 分）**：
-- 每个 `entity` 和 `relation` **必须带 `quote`——从材料原文逐字摘的句子**（这是本 Skill 最重要的一条）。门禁会逐字核对：quote 在材料里找不到 = 该元素是材料外编造，直接报 error。
-- 实体标签里出现的**每个数字**（浓度、时间、剂量、数值）必须能在它自己的 quote 里找到，否则报错。
-- 关系 quote 里必须能看到起点和终点实体的名字（用简称也可，但建议用含全名的原句）。
-- `entity.type` 只能取：`gene / protein / complex / small_molecule / receptor / kinase / tf / cell / compartment`（其他统一 `default`）。
-- `relation.type` 只能取：`activation / inhibition / binding / phosphorylation / modification / transport / regulation / unknown`。**方向必须与材料一致**：抑制是抑制、激活是激活，上下游不可颠倒；拿不准方向时用 `regulation` 或 `unknown`，并在 `label` 里注明"方向未定"，**绝不臆测方向**。
-- **包含关系（A 由 B、C 组成 / A 内含 B）用 `groups`，不能画成箭头**——包含是"装在里面"，不是"流向"。
-- **不存在的实体/关系不得写入**。材料没提到的基因名、浓度、时间点、单位一律不出现。
+- `quote` 是本 Skill 最重要的一条：每个节点/边都要有从材料原文逐字摘的句子，门禁会核对它是否真的在材料里——**找不到就是材料外编造，直接报 error**。
+- 节点标签里的数字（编号、年份、数值）必须能在它自己的 quote 里找到。
+- `mode=apparatus`：装置结构图，节点是部件，边是流向/装配。
+- `mode=route`：技术路线图，节点是阶段（带 `step_no` 自动编号），边是推进/依赖。
+- `kind` 决定形状（里程碑是六边形、决策是菱形、输入输出是平行四边形、传感器是椭圆）。
+- `type` 决定箭头线型（回流是虚线、依赖是长短虚线）。
 
-**反向清点（漏实体是最常见的失分点，务必做）**：
-清单写完后倒过来查一遍——通读材料时看到的每个具名实体、每次相互作用、每个数值与单位，逐一确认在清单里有一行。**材料里出现但决定不入图的，也要在 `uncertainty` 里登记"不入图+原因"，不得静默遗漏。** 图面元素数应 ≥ 清单里"入图"的条数。
+## 3. 科学语义硬规则（决定「结果正确性」）
 
-### 第 3 步：门禁校验（必须先过，再渲染）
-```bash
-python render_schematic.py extraction.json --corpus /input --validate
-```
-门禁逐条核对（有 error 时退出码非 0，**必须修 spec 重跑，不得渲染未通过的 spec**）：
-- 每个实体/关系的 `quote` 必须能在材料语料里**逐字找到**（找不到 = 材料外内容 → error）；
-- 实体标签里的每个数字必须能在其 quote 里找到（数字不可追溯 → error）；
-- 关系 quote 里应出现起点/终点实体名（否则告警）；
-- 图例类别数 = 实际实体类别数；关系端点存在；无孤立节点。
+- **流向方向不反**：`from→to` 是单一方向来源，绝不臆测反向。
+- **无断头箭头**：每条边两端必须指向存在的节点，构建器会忽略并告警。
+- **部件接口对应**：同名称部件用同一 id，避免重画两个一样的部件。
+- **编号与正文对照**：`route` 模式下阶段编号 `step_no` 自动生成，保证与正文顺序一致。
+- **多来源溯源**：`source_ref` 是数组，一个部件在材料里多处出现要全部列出。
 
-### 第 4 步：确定性渲染（交给脚本，不要手写 SVG）
-```bash
-python render_schematic.py extraction.json --corpus /input --out-dir /app/output/<case_id>/
-```
-脚本确定性生成：`schematic.svg`（可编辑源文件，含 `panel-label` 子图编号与命名图层）、`schematic.pdf`（矢量/字体嵌入）、`schematic.png`（预览）、`provenance.json`（逐条溯源清单）、`result.json`。
+## 4. 异常处理
 
-**为什么交给脚本**：LLM 手写 SVG 极易画错坐标、把文字转曲、图例错配。脚本把箭头方向、图例配色、字体嵌入、图层分组、子图编号都做成确定性映射。**不要绕开脚本手写 SVG，也不要手工修图——改 spec 重跑。**
-
-### 第 5 步：如实汇报
-- 把渲染结果、门禁结果、字体使用情况写入 `result.json`（脚本自动产出）。
-- 输出必须诚实：成功/部分成功/失败要区分；部分成功要写清局限（哪些实体/关系未能确定、为什么）。
-
-## 3. 输出契约（result.json）
-
-每个案例在 `/app/output/<case_id>/result.json` 中返回结构化结果。**result.json 由渲染脚本自动生成（`render_schematic.py` 运行时会写出），不要手写。** 正式字段名以运行时 `case.json` 里的 `output_contract` 为准；若平台未提供，脚本默认采用以下字段（脚本会读取并合并 `output_contract` 要求的字段，缺失的补 null，不编造）：
-
-```json
-{
-  "case_id": "从 case.json 取",
-  "status": "success | partial | failed",
-  "summary": "一句话说明产出了什么",
-  "outputs": {
-    "editable_source": "schematic.svg",
-    "exports": ["schematic.pdf", "schematic.png"],
-    "provenance": "provenance.json"
-  },
-  "entities": [ { "id": "...", "label": "...", "source_ref": "..." } ],
-  "relations": [ { "id": "...", "from": "...", "to": "...", "type": "...", "source_ref": "..." } ],
-  "sources": "列出实际读取的材料文件路径",
-  "uncertainty": "未能确定或存疑之处，逐条说明",
-  "change_record": "本次运行做了什么修改/取舍",
-  "warnings": [ "渲染脚本返回的警告，逐条" ]
-}
-```
-
-## 4. 异常处理（可靠体验 10 分的关键）
-
-| 异常情形 | 处理方式 |
+| 异常 | 处理 |
 |-|-|
-| 材料缺失/无法读取 | `status=partial`，说明缺什么，不补造 |
-| 关系方向无法判断 | 用 `regulation`/`unknown` 类型并在 label 注明，不臆测 |
-| 材料描述互相矛盾 | 在 `uncertainty` 里列出矛盾点，按更明确的一处建模并说明 |
-| 中文字体缺失 | 脚本会告警；在 result.json 的 warnings 里转述，说明 PDF/PNG 中文可能受影响，但 SVG 仍可编辑 |
-| 渲染脚本报错 | 保留 `extraction.json`（至少交付结构化抽取结果），`status=failed` 并写明错误 |
+| 材料缺失/无法读取 | 标 `partial`/`blocked`，写明缺什么，不臆测 |
+| 流向方向无法判断 | 用 `unknown` 类型并注明 |
+| 部件参数缺失 | 在 `uncertainties` 列出，不猜数值 |
+| 中文字体缺失 | 构建器告警；SVG 文字仍可编辑 |
+| 构建器报错 | 看 provenance.json 的 `missing_source_ref`，补齐重跑 |
+| 预算将尽 | 保持已落盘的部分结果 |
 
-## 5. 硬约束（务必遵守）
+## 5. 硬约束
 
-- 交付物必须同时含**可编辑 SVG 源文件 + PDF/PNG 导出件**，不能只给位图。
-- 不提交预制答案、不伪造材料中不存在的数据。
-- 每个元素保留 `source_ref` 来源定位。
-- 预算内（64 次模型请求 / 900 秒）尽早保存诚实的部分交付物，逐步改进。
-
-## 6. 最小调用示例
-
-输入材料（示意）："RTK 激活后激活 Ras，Ras 激活 Raf，Raf 磷酸化 MEK，MEK 磷酸化 ERK，ERK 进入细胞核激活转录因子。"
-
-输出：`examples/output/schematic.svg`（可编辑）、`schematic.pdf`、`schematic.png`、`provenance.json`，以及 `result.json`。完整示例见 `examples/rtk_pathway_example.json` 与 `examples/output/`。
-
-## 7. 补充说明
-
-- 配色、形状、图例与导出规范见 `references/style-guide.md`。
-- 相对基础 Agent 与现成绘图方式的增益、创新边界与局限见 `references/eval-evidence.md`。
+- 交付物必须同时含可编辑 SVG 源文件 + PDF/PNG 导出件。
+- 不提交预制答案、不伪造材料中不存在的部件/流向。
+- 每个节点/边保留 `source_ref` 来源定位（可多来源）。
+- `result.json` 由脚本产出，导出检查字段填真实测量值，禁止编造 dpi/像素/字体。
+- 增益无真实差异写 `not_observed`。

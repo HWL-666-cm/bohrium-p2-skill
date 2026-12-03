@@ -1,0 +1,113 @@
+{
+  "mode": "route",
+  "case_id": "demo",
+  "title": "示例：研究技术路线图（示意，非正式案例）",
+  "panel_label": "a",
+  "nodes": [
+    {
+      "id": "s1",
+      "label": "数据收集与预处理",
+      "kind": "stage",
+      "step_no": 1,
+      "source_ref": [
+        "示例材料 第1段"
+      ],
+      "quote": "第一步进行数据收集与预处理"
+    },
+    {
+      "id": "s2",
+      "label": "模型构建",
+      "kind": "stage",
+      "step_no": 2,
+      "source_ref": [
+        "示例材料 第2段"
+      ],
+      "quote": "数据收集与预处理之后进行模型构建"
+    },
+    {
+      "id": "s3",
+      "label": "训练与调参",
+      "kind": "process",
+      "step_no": 3,
+      "source_ref": [
+        "示例材料 第3段"
+      ],
+      "quote": "第三步进行训练与调参"
+    },
+    {
+      "id": "s4",
+      "label": "评估与验证",
+      "kind": "milestone",
+      "step_no": 4,
+      "source_ref": [
+        "示例材料 第4段"
+      ],
+      "quote": "第四步开展评估与验证"
+    },
+    {
+      "id": "s5",
+      "label": "结果输出",
+      "kind": "output",
+      "step_no": 5,
+      "source_ref": [
+        "示例材料 第5段"
+      ],
+      "quote": "最后输出结果"
+    }
+  ],
+  "edges": [
+    {
+      "from": "s1",
+      "to": "s2",
+      "type": "flow",
+      "label": "推进",
+      "source_ref": [
+        "示例材料 第2段"
+      ],
+      "quote": "数据收集与预处理之后进行模型构建"
+    },
+    {
+      "from": "s2",
+      "to": "s3",
+      "type": "flow",
+      "label": "推进",
+      "source_ref": [
+        "示例材料 第3段"
+      ],
+      "quote": "模型构建后进行训练与调参"
+    },
+    {
+      "from": "s3",
+      "to": "s4",
+      "type": "flow",
+      "label": "推进",
+      "source_ref": [
+        "示例材料 第4段"
+      ],
+      "quote": "训练与调参后开展评估与验证"
+    },
+    {
+      "from": "s4",
+      "to": "s5",
+      "type": "flow",
+      "label": "推进",
+      "source_ref": [
+        "示例材料 第5段"
+      ],
+      "quote": "评估与验证后输出结果"
+    },
+    {
+      "from": "s4",
+      "to": "s3",
+      "type": "recycle",
+      "label": "回流调参",
+      "source_ref": [
+        "示例材料 第4段"
+      ],
+      "quote": "评估与验证发现不足则回到训练与调参"
+    }
+  ],
+  "uncertainties": [],
+  "human_review_items": [],
+  "change_log": []
+}
