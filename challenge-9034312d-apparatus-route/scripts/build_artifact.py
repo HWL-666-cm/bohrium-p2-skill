@@ -116,26 +116,25 @@ def compute_layers(nodes, edges):
     return layers
 
 
-def draw_shape(lines, nid, kind, x, y, w, h, col, src):
+def draw_shape(lines, kind, x, y, w, h, col, src):
     """把节点按形状画进 SVG，返回节点标签锚点 y。"""
     shape = NODE_SHAPE.get(kind, "default")
     data_src = ' data-source="%s"' % " | ".join(src) if src else ""
-    g = f'    <g id="node-{nid}"{data_src}>'
     if shape == "ellipse":
-        lines.append(f'{g}<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'    <g{data_src}><ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w/2:.0f}" ry="{h/2:.0f}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     elif shape == "parallelogram":
         s = 14
         pts = f'{x-w/2+s:.0f},{y-h/2:.0f} {x+w/2:.0f},{y-h/2:.0f} {x+w/2-s:.0f},{y+h/2:.0f} {x-w/2:.0f},{y+h/2:.0f}'
-        lines.append(f'{g}<polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'    <g{data_src}><polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     elif shape == "diamond":
         pts = f'{x:.0f},{y-h/2:.0f} {x+w/2:.0f},{y:.0f} {x:.0f},{y+h/2:.0f} {x-w/2:.0f},{y:.0f}'
-        lines.append(f'{g}<polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'    <g{data_src}><polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     elif shape == "hex":
         pts = f'{x-w/2+10:.0f},{y-h/2:.0f} {x+w/2-10:.0f},{y-h/2:.0f} {x+w/2:.0f},{y:.0f} {x+w/2-10:.0f},{y+h/2:.0f} {x-w/2+10:.0f},{y+h/2:.0f} {x-w/2:.0f},{y:.0f}'
-        lines.append(f'{g}<polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'    <g{data_src}><polygon points="{pts}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     else:  # rect / rounded
         rx = 8 if shape == "rounded" else 2
-        lines.append(f'{g}<rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{rx}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
+        lines.append(f'    <g{data_src}><rect x="{x-w/2:.0f}" y="{y-h/2:.0f}" width="{w:.0f}" height="{h:.0f}" rx="{rx}" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.8"/></g>')
     return y
 
 
@@ -181,7 +180,7 @@ def render_svg(spec, out_svg):
         x2, y2 = pos[t]
         dash = ' stroke-dasharray="%s"' % st["dash"] if st["dash"] else ""
         src = " | ".join(e.get("source_ref", []) or [])
-        lines.append(f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-20:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} marker-end="url(#arrow)" data-from="{f}" data-to="{t}" data-source="{src}"/>')
+        lines.append(f'    <line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2-20:.0f}" y2="{y2:.0f}" stroke="#4A5A6A" stroke-width="1.6"{dash} marker-end="url(#arrow)" data-source="{src}"/>')
         label = e.get("label") or st["label_default"]
         mx, my = (x1 + x2) / 2, (y1 + y2) / 2 - 8
         lines.append(f'    <text x="{mx:.0f}" y="{my:.0f}" font-size="11" fill="#6B7A88" text-anchor="middle">{label}</text>')
@@ -199,7 +198,7 @@ def render_svg(spec, out_svg):
             if n.get("step_no"):
                 label = f'{n["step_no"]}. {label}'
             n = dict(n); n["label"] = label
-        draw_shape(lines, nid, n.get("kind", "default"), x, y, 180, 44, col, src)
+        draw_shape(lines, n.get("kind", "default"), x, y, 180, 44, col, src)
     lines.append('  </g>')
 
     # 标签
@@ -355,37 +354,17 @@ def main():
     with open(prov_path, "w", encoding="utf-8") as f:
         json.dump(prov, f, ensure_ascii=False, indent=2)
 
-    # 直接写 result.json（保留题目要的核心字段，不依赖额外脚本）
-    name = spec.get("deliverable_name", args.name)
-    status = "success"
-    if prov.get("node_count", 0) == 0:
-        status = "partial"
-    elif prov.get("missing_source_ref", 0) > 0:
-        status = "partial"
-    result = {
-        "case_id": spec.get("case_id", ""),
-        "status": status,
-        "artifacts": {
-            "editable_source": f"{name}.svg",
-            "export": [f"{name}.pdf", f"{name}.png"],
-            "source_map": "provenance.json",
-        },
-        "evidence_map": {
-            n["id"]: {"claim": n.get("label"), "source_ref": n.get("source_ref", [])}
-            for n in prov.get("nodes", [])
-        },
-        "uncertainties": spec.get("uncertainties", []),
-        "human_review_items": spec.get("human_review_items", []),
-    }
-    result_path = os.path.join(args.out, "result.json")
-    with open(result_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
+    # 导出测量结果单独落盘，供 finalize_result.py 读取
+    export_path = os.path.join(args.out, "export.json")
+    with open(export_path, "w", encoding="utf-8") as f:
+        json.dump(export, f, ensure_ascii=False, indent=2)
 
     print("已生成：")
     print(f"  SVG: {out_svg}")
     print(f"  PDF: {out_pdf}")
     print(f"  PNG: {out_png}")
-    print(f"  result.json: {result_path}")
+    print(f"  provenance: {prov_path}")
+    print(f"  导出测量: {json.dumps(export, ensure_ascii=False)}")
     if prov["missing_source_ref"] > 0:
         print(f"\n[WARN] missing_source_ref = {prov['missing_source_ref']}")
         sys.exit(3)

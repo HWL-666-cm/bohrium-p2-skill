@@ -10,13 +10,12 @@ description: 面向「实验装置图与技术路线图」任务的 Agent Skill�
 
 ## 1. 执行流程（严格按顺序，预算 64 请求 / 900 秒）
 
-1. **读真实输入 + 检查起始文件**：打开 `/input/case.json` 与材料（PDF 要真解析）。列出 `/input` 下全部文件；若存在 `.svg` 源图或待编辑起始文件，把绝对路径写入 spec.json 的 `source_svg` 字段，构建器做 source-preserving edit（保留原图副本作为证据）。
-2. **抽取内容**：抽部件/阶段、流向/依赖关系、类型与方向，每条带 `source_ref`（可多来源，数组）。
-3. **一键构建**：写 `/app/work/spec.json`，运行：
-   ```
-   python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable
-   ```
-   构建器自动生成分层可编辑 SVG + PDF + PNG，并直接写出 `result.json`（含 case_id、状态、产物路径、逐条来源证据、不确定性）。无需再跑别的脚本。
+1. **先落盘**：运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`。
+2. **读真实输入 + 检查起始文件**：打开 `/input/case.json` 与材料（PDF 要真解析）。若 case.json 有 `output_contract`，`result.json` 逐字保留其字段键名并回填 `case_id`。若 `/input` 存在 `.svg` 源图或待编辑起始文件，把绝对路径写入 spec.json 的 `source_svg` 字段，构建器做 source-preserving edit。
+3. **抽取内容**：抽部件/阶段、流向/依赖关系、类型与方向，每条带 `source_ref`（可多来源，数组）。
+4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_artifact.py --spec /app/work/spec.json --out /app/output --name deliverable`。检查 provenance.json 的 `missing_source_ref` 必须为 0。
+5. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --provenance /app/output/provenance.json --export /app/output/export.json --out /app/output/result.json`。
+6. **自检**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`，修明显问题即可。
 
 ## 2. spec.json 格式
 
