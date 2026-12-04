@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="584" viewBox="0 0 380 584" font-family="DejaVu Sans, Arial, 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+  <title>示例：研究技术路线图（示意，非正式案例）</title>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4A5A6A"/></marker></defs>
+  <g id="background"><rect x="0" y="0" width="380" height="584" fill="#FFFFFF"/></g>
+  <g id="panel-label"><text x="8" y="26" font-size="20" font-weight="bold" fill="#1A1A1A">a</text></g>
+  <g id="edges">
+    <line x1="120" y1="120" x2="100" y2="210" stroke="#4A5A6A" stroke-width="1.6" marker-end="url(#arrow)" data-from="s1" data-to="s2" data-source="示例材料 第2段"/>
+    <text x="120" y="157" font-size="11" fill="#6B7A88" text-anchor="middle">推进</text>
+    <line x1="120" y1="210" x2="100" y2="480" stroke="#4A5A6A" stroke-width="1.6" marker-end="url(#arrow)" data-from="s2" data-to="s3" data-source="示例材料 第3段"/>
+    <text x="120" y="337" font-size="11" fill="#6B7A88" text-anchor="middle">推进</text>
+    <line x1="120" y1="480" x2="100" y2="390" stroke="#4A5A6A" stroke-width="1.6" marker-end="url(#arrow)" data-from="s3" data-to="s4" data-source="示例材料 第4段"/>
+    <text x="120" y="427" font-size="11" fill="#6B7A88" text-anchor="middle">推进</text>
+    <line x1="120" y1="390" x2="100" y2="300" stroke="#4A5A6A" stroke-width="1.6" marker-end="url(#arrow)" data-from="s4" data-to="s5" data-source="示例材料 第5段"/>
+    <text x="120" y="337" font-size="11" fill="#6B7A88" text-anchor="middle">推进</text>
+    <line x1="120" y1="390" x2="100" y2="480" stroke="#4A5A6A" stroke-width="1.6" stroke-dasharray="3,3" marker-end="url(#arrow)" data-from="s4" data-to="s3" data-source="示例材料 第4段"/>
+    <text x="120" y="427" font-size="11" fill="#6B7A88" text-anchor="middle">回流调参</text>
+  </g>
+  <g id="nodes">
+    <g id="node-s1" data-source="示例材料 第1段"><rect x="30" y="98" width="180" height="44" rx="8" fill="#F1E9FB" stroke="#6D4FA3" stroke-width="1.8"/></g>
+    <g id="node-s2" data-source="示例材料 第2段"><rect x="30" y="188" width="180" height="44" rx="8" fill="#F1E9FB" stroke="#6D4FA3" stroke-width="1.8"/></g>
+    <g id="node-s5" data-source="示例材料 第5段"><polygon points="44,278 210,278 196,322 30,322" fill="#EEF1F4" stroke="#5A6B7A" stroke-width="1.8"/></g>
+    <g id="node-s4" data-source="示例材料 第4段"><polygon points="40,368 200,368 210,390 200,412 40,412 30,390" fill="#FAEEDA" stroke="#B57A1B" stroke-width="1.8"/></g>
+    <g id="node-s3" data-source="示例材料 第3段"><rect x="30" y="458" width="180" height="44" rx="8" fill="#EAF3DE" stroke="#639922" stroke-width="1.8"/></g>
+  </g>
+  <g id="labels">
+    <text x="120" y="125" font-size="12" fill="#2A1552" text-anchor="middle" font-weight="bold">1. 数据收集与预处理</text>
+    <text x="120" y="215" font-size="12" fill="#2A1552" text-anchor="middle" font-weight="bold">2. 模型构建</text>
+    <text x="120" y="305" font-size="12" fill="#26313C" text-anchor="middle" font-weight="bold">5. 结果输出</text>
+    <text x="120" y="395" font-size="12" fill="#412402" text-anchor="middle" font-weight="bold">4. 评估与验证</text>
+    <text x="120" y="485" font-size="12" fill="#173404" text-anchor="middle" font-weight="bold">3. 训练与调参</text>
+  </g>
+  <g id="legend">
+    <rect x="20" y="557" width="20" height="13" rx="3" fill="#FAEEDA" stroke="#B57A1B" stroke-width="1.5"/>
+    <text x="45" y="568" font-size="10" fill="#33414D">milestone×1</text>
+    <rect x="130" y="557" width="20" height="13" rx="3" fill="#EEF1F4" stroke="#5A6B7A" stroke-width="1.5"/>
+    <text x="155" y="568" font-size="10" fill="#33414D">output×1</text>
+    <rect x="240" y="557" width="20" height="13" rx="3" fill="#EAF3DE" stroke="#639922" stroke-width="1.5"/>
+    <text x="265" y="568" font-size="10" fill="#33414D">process×1</text>
+    <rect x="350" y="557" width="20" height="13" rx="3" fill="#F1E9FB" stroke="#6D4FA3" stroke-width="1.5"/>
+    <text x="375" y="568" font-size="10" fill="#33414D">stage×2</text>
+    <line x1="460" y1="563" x2="482" y2="563" stroke="#4A5A6A" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="487" y="568" font-size="10" fill="#33414D">flow×4</text>
+    <line x1="570" y1="563" x2="592" y2="563" stroke="#4A5A6A" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrow)"/>
+    <text x="597" y="568" font-size="10" fill="#33414D">recycle×1</text>
+  </g>
+</svg>

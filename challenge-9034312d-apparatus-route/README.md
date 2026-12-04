@@ -33,12 +33,15 @@ python scripts/build_artifact.py --spec spec.json --corpus /input --out output -
 | 节点/边 quote 逐字核对 | quote 在材料里找不到 = 材料外编造，报 error 并停止渲染 |
 | 数字可追溯 | 节点标签里的每个数字必须能在其 quote 里找到 |
 | 边有据 | 边 quote 里应出现起点/终点节点名 |
+| 图例全覆盖 | `legend` 必须覆盖全部节点类别与边类型，缺一类报 error |
+| 步骤编号连续 | 技术路线图 step_no 必须从 1 连续，断号告警 |
 | 端点存在 / 无孤立节点 | 结构完整性 |
 
 ## 交付标准（对应评分）
 
 - **结构正确**：流向方向不反、无断头箭头、部件接口对应、阶段推进顺序清晰。
-- **可编辑源文件**：分层 SVG（含 `panel-label` 子图编号）+ PDF/PNG 导出件。
+- **可编辑源文件**：分层 SVG（含 `panel-label` 子图编号、`legend` 图例、命名图层）+ PDF（字体嵌入）/PNG（≥300dpi）。
+- **导出合规复检**：`result.json` 的 `export_check` 记录 PNG dpi、PDF 字体嵌入、SVG 可编辑图层，issues 为空即达标。
 - **逐条溯源**：每个节点/边带 `quote`（逐字原文）与 `source_ref`，写进 `result.json` 的 `evidence_map` 与门禁结果。
 - **异常不崩**：渲染失败时也写出 `result.json` 并如实标 `failed`；缺 matplotlib 降级为仅 SVG。
 

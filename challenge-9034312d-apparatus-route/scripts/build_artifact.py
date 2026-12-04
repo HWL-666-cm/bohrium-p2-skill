@@ -154,7 +154,7 @@ def render_svg(spec, out_svg):
     col_w = 240
     max_w = max(len(l) for l in layers) if layers else 1
     W = col_x + max_w * col_w + 80
-    H = len(layers) * row_h + 100
+    H = len(layers) * row_h + 100 + 34  # 底部留 34px 给图例
 
     pos = {}
     for li, layer in enumerate(layers):
@@ -219,6 +219,32 @@ def render_svg(spec, out_svg):
         lines.append(f'    <text x="{x:.0f}" y="{y+5:.0f}" font-size="12" fill="{col["text"]}" text-anchor="middle" font-weight="bold">{label}</text>')
     lines.append('  </g>')
 
+    # 图例（节点类别 -> 形状/颜色；边类型 -> 线型），与图元一一对应
+    kinds = {}
+    for n in nodes:
+        k = n.get("kind", "default")
+        kinds[k] = kinds.get(k, 0) + 1
+    etypes = {}
+    for e in edges:
+        t = e.get("type", "unknown")
+        etypes[t] = etypes.get(t, 0) + 1
+    if kinds or etypes:
+        lines.append(f'  <g id="legend">')
+        ly = H - 16
+        lx = 20
+        for k in sorted(kinds):
+            col = TYPE_COLORS.get(k, TYPE_COLORS["default"])
+            lines.append(f'    <rect x="{lx}" y="{ly-11}" width="20" height="13" rx="3" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.5"/>')
+            lines.append(f'    <text x="{lx+25}" y="{ly}" font-size="10" fill="#33414D">{k}×{kinds[k]}</text>')
+            lx += 110
+        for t in sorted(etypes):
+            st = FLOW_STYLE.get(t, FLOW_STYLE["unknown"])
+            dash = f' stroke-dasharray="{st["dash"]}"' if st["dash"] else ""
+            lines.append(f'    <line x1="{lx}" y1="{ly-5}" x2="{lx+22}" y2="{ly-5}" stroke="#4A5A6A" stroke-width="1.5"{dash} marker-end="url(#arrow)"/>')
+            lines.append(f'    <text x="{lx+27}" y="{ly}" font-size="10" fill="#33414D">{t}×{etypes[t]}</text>')
+            lx += 110
+        lines.append(f'  </g>')
+
     lines.append('</svg>')
     with open(out_svg, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
@@ -243,6 +269,9 @@ def measure_export(spec, out_svg, out_pdf, out_png):
         plt.rcParams["font.sans-serif"] = [cjk, "DejaVu Sans"]
         plt.rcParams["font.family"] = "sans-serif"
     plt.rcParams["axes.unicode_minus"] = False
+    # PDF 字体嵌入（Type 42 TrueType），投稿要求字体嵌入
+    plt.rcParams["pdf.fonttype"] = 42
+    plt.rcParams["ps.fonttype"] = 42
 
     nodes = spec.get("nodes", [])
     edges = spec.get("edges", [])
@@ -400,7 +429,56 @@ def gate_check(spec, corpus):
     for n in nodes:
         if n.get("id") not in linked:
             warnings.append(f"节点 '{n.get('label', n.get('id'))}' 未参与任何边（孤立）")
+    # 图例覆盖校验：给定 legend 时必须覆盖全部节点类别与边类型（图例与图元须一一对应）
+    legend = spec.get("legend")
+    if isinstance(legend, list) and legend:
+        lk = {str(x.get("kind") or x.get("type") or x) for x in legend if isinstance(x, dict)}
+        kinds = {n.get("kind", "default") for n in nodes}
+        etypes = {e.get("type", "unknown") for e in edges}
+        missing = (kinds | etypes) - lk
+        if missing:
+            errors.append(f"图例未覆盖这些类别/类型：{sorted(missing)}（图例必须与图元一一对应）")
+    # 步骤编号连续性（技术路线图：step_no 必须从 1 连续，且与边顺序一致）
+    if spec.get("mode") == "route":
+        steps = sorted(n.get("step_no") for n in nodes if isinstance(n.get("step_no"), int))
+        if steps and steps != list(range(1, len(steps) + 1)):
+            warnings.append(f"步骤编号不连续：{steps}（技术路线图编号应从 1 连续）")
     return errors, warnings
+
+
+def export_check(svg_path, pdf_path, png_path):
+    """导出合规复检：PNG ≥300dpi、PDF 字体嵌入、SVG 文字可编辑、命名图层。"""
+    checks = {"png_dpi": None, "pdf_fonts_embedded": None, "svg_text_editable": None, "issues": []}
+    try:
+        from PIL import Image
+        with Image.open(png_path) as im:
+            dpi = im.info.get("dpi")
+            checks["png_px"] = list(im.size)
+            checks["png_dpi"] = round(dpi[0], 2) if dpi else "unknown"
+            if not dpi:
+                checks["issues"].append("PNG 未记录 dpi")
+            elif dpi[0] < 299.5:
+                checks["issues"].append(f"PNG 分辨率 {dpi[0]:.0f}dpi < 300dpi")
+    except Exception as e:
+        checks["issues"].append("PNG 检查失败：%s" % e)
+    try:
+        raw = open(pdf_path, "rb").read()
+        emb = sum(raw.count(t) for t in (b"FontFile2", b"FontFile3", b"FontFile"))
+        checks["pdf_fonts_embedded"] = emb > 0
+        checks["pdf_font_file_tags"] = emb
+        if emb == 0:
+            checks["issues"].append("PDF 未检出嵌入字体")
+    except Exception as e:
+        checks["issues"].append("PDF 检查失败：%s" % e)
+    try:
+        txt = open(svg_path, "r", encoding="utf-8").read()
+        checks["svg_text_editable"] = "<text" in txt
+        checks["svg_layers"] = [l for l in __import__("re").findall(r'<g id="([^"]+)"', txt)]
+        if "<text" not in txt:
+            checks["issues"].append("SVG 没有可编辑 <text>")
+    except Exception as e:
+        checks["issues"].append("SVG 检查失败：%s" % e)
+    return checks
 
 
 def build_provenance(spec, out_svg):
@@ -452,6 +530,8 @@ def main():
         print("=" * 60)
         print("请修正 spec（补/换逐字 quote、去掉材料外内容）后重跑。")
         sys.exit(2)
+    for w in gate_warnings:
+        print(f"[WARN] {w}")
 
     out_svg = os.path.join(args.out, f"{args.name}.svg")
     out_pdf = os.path.join(args.out, f"{args.name}.pdf")
@@ -491,6 +571,14 @@ def main():
     prov["source_file"] = spec.get("source_svg")
     if render_error:
         prov["render_error"] = render_error
+    # 导出合规复检
+    if render_error is None:
+        try:
+            export_chk = export_check(out_svg, out_pdf, out_png)
+        except Exception as ex:
+            export_chk = {"issues": ["导出复检失败：%s" % ex]}
+    else:
+        export_chk = {"issues": ["渲染失败，无导出件"]}
 
     with open(prov_path, "w", encoding="utf-8") as f:
         json.dump(prov, f, ensure_ascii=False, indent=2)
@@ -524,6 +612,7 @@ def main():
             for e in spec.get("edges", [])
         ],
         "gate": {"errors": 0, "warnings": len(gate_warnings), "passed": True},
+        "export_check": export_chk,
         "uncertainties": spec.get("uncertainties", []),
         "human_review_items": spec.get("human_review_items", []),
     }

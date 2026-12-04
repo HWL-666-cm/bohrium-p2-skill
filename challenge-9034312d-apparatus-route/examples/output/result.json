@@ -1,0 +1,133 @@
+{
+  "case_id": "demo",
+  "status": "success",
+  "mode": "route",
+  "artifacts": {
+    "editable_source": "deliverable.svg",
+    "export": [
+      "deliverable.pdf",
+      "deliverable.png"
+    ],
+    "source_map": "provenance.json"
+  },
+  "evidence_map": {
+    "s1": {
+      "claim": "数据收集与预处理",
+      "kind": "stage",
+      "source_ref": [
+        "示例材料 第1段"
+      ],
+      "quote": "第一步进行数据收集与预处理"
+    },
+    "s2": {
+      "claim": "模型构建",
+      "kind": "stage",
+      "source_ref": [
+        "示例材料 第2段"
+      ],
+      "quote": "数据收集与预处理之后进行模型构建"
+    },
+    "s3": {
+      "claim": "训练与调参",
+      "kind": "process",
+      "source_ref": [
+        "示例材料 第3段"
+      ],
+      "quote": "第三步进行训练与调参"
+    },
+    "s4": {
+      "claim": "评估与验证",
+      "kind": "milestone",
+      "source_ref": [
+        "示例材料 第4段"
+      ],
+      "quote": "第四步开展评估与验证"
+    },
+    "s5": {
+      "claim": "结果输出",
+      "kind": "output",
+      "source_ref": [
+        "示例材料 第5段"
+      ],
+      "quote": "最后输出结果"
+    }
+  },
+  "edges": [
+    {
+      "from": "s1",
+      "to": "s2",
+      "type": "flow",
+      "source_ref": [
+        "示例材料 第2段"
+      ],
+      "quote": "数据收集与预处理之后进行模型构建"
+    },
+    {
+      "from": "s2",
+      "to": "s3",
+      "type": "flow",
+      "source_ref": [
+        "示例材料 第3段"
+      ],
+      "quote": "模型构建后进行训练与调参"
+    },
+    {
+      "from": "s3",
+      "to": "s4",
+      "type": "flow",
+      "source_ref": [
+        "示例材料 第4段"
+      ],
+      "quote": "训练与调参后开展评估与验证"
+    },
+    {
+      "from": "s4",
+      "to": "s5",
+      "type": "flow",
+      "source_ref": [
+        "示例材料 第5段"
+      ],
+      "quote": "评估与验证之后提交结果输出"
+    },
+    {
+      "from": "s4",
+      "to": "s3",
+      "type": "recycle",
+      "source_ref": [
+        "示例材料 第4段"
+      ],
+      "quote": "评估与验证发现不足则回到训练与调参"
+    }
+  ],
+  "gate": {
+    "errors": 0,
+    "warnings": 0,
+    "passed": true
+  },
+  "export_check": {
+    "png_dpi": 300.0,
+    "pdf_fonts_embedded": true,
+    "svg_text_editable": true,
+    "issues": [],
+    "png_px": [
+      1900,
+      2750
+    ],
+    "pdf_font_file_tags": 2,
+    "svg_layers": [
+      "background",
+      "panel-label",
+      "edges",
+      "nodes",
+      "node-s1",
+      "node-s2",
+      "node-s5",
+      "node-s4",
+      "node-s3",
+      "labels",
+      "legend"
+    ]
+  },
+  "uncertainties": [],
+  "human_review_items": []
+}

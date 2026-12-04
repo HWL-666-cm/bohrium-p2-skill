@@ -1,55 +1,42 @@
-# 科研数据图表生成 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
+# 学术 PPT 模板与格式适配 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
 
-第二题「科研数据图表生成与编辑」参赛作品。
+第九题「学术 PPT 模板与格式适配」参赛作品。
 
 ## 这个 Skill 是什么
 
-把一个科研数据（表格 / 统计结果 / 实验记录）抽取成「图型 + 数据 + 标注」结构，再用**确定性脚本**渲染成可编辑的科研数据图表，并保留每个图元到源数据行号/字段的溯源定位。
-
-核心思路：**把"数据抽取（LLM 擅长）"和"绘图渲染（LLM 手写 matplotlib 极易画错轴单位、误差线、显著性位置、图例对应、中文方框）"解耦**——SKILL.md 提供抽取 SOP，`render_chart.py` 提供确定性渲染。
-
-## 文件结构
-
-| 文件 | 作用 |
-|-|-|
-| `SKILL.md` | Skill 主体（平台据此加载执行） |
-| `render_chart.py` | 确定性渲染器：chart_spec.json → SVG/PDF/PNG + provenance + result.json |
-| `examples/demo_spec.json` | 最小调用示例的输入结构（标注为示例） |
-| `examples/output/` | 示例输出（chart.svg、provenance.json；PDF/PNG 由脚本运行时生成） |
+加载组织方给的 .pptx/.potx 模板，用它的母版、版式与占位符装论文内容——主题字体、主题色、页脚、页码自然继承。每页记录用了哪个版式、哪些占位符，作为"模板真实套用"的可查证据。
 
 ## 怎么用
 
 ```bash
-# 1. 从数据抽取，写 chart_spec.json（每条带 source_ref、error_bar_type、n）
-# 2. 门禁校验（图上每个 y/yerr 必须能在源数据里找到）
-python render_chart.py chart_spec.json --data <源数据> --validate
-# 3. 渲染 + 导出复检
-python render_chart.py chart_spec.json --data <源数据> --out-dir output/
+# 1. 先看模板有哪些版式和占位符
+python scripts/build_from_template.py --template 模板.pptx --inspect
+# 2. 写 plan.json（layout 填真实版式名）
+# 3. 在模板上生成
+python scripts/build_from_template.py --template 模板.pptx --plan plan.json --paper /input --out output --name deck
 ```
 
-依赖：Python 3 标准库；绘图需要 `matplotlib` + `numpy`（缺失时降级为仅校验并说明）。
+依赖：Python 3 + python-pptx。
 
-## 门禁校验（规则 = 脚本可执行）
+## 做得对的关键（对应题面六要素）
 
-| 检查 | 说明 |
+- **内容核验**：页面每个数字必须能在论文里逐字符找到（`85.6%` 不能写成 `86%`），引文必须逐字子串；不过线不生成。
+- **真套模板**：加载模板、清示例页但保留母版/版式，每页按指定版式新建。
+- **继承可查**：`result.json` 的 `template_evidence` 记录每页版式名+序号+填充的占位符。
+- **图表引用**：`figures` 按容器**等比缩放插入，绝不拉伸**，多图自动横向并排分格；`figure_placement` 记录原始像素/放置尺寸/`aspect_preserved`/`slot`。
+- **版式复检**：`layout_check` 逐页查元素出界与文字溢出。
+- **导出渲染**：用 LibreOffice 导出 PDF 并记录字体/图片问题；无渲染器时如实记录。
+- **每页带论文定位**（`source`）；溢出靠减字数，不靠压小字号。
+
+## 文件结构
+
+| 路径 | 作用 |
 |-|-|
-| 数值与源数据一致 | 图上每个 y/yerr 必须在源数据里逐字符找到，抄错/取整报 error |
-| 图例与系列一致 | 每个系列必须有 label，缺则报 error |
-| 误差线含义 | 有误差线必须注明 SD/SEM/CI 与样本量 n，否则告警 |
-| 轴单位量级 | 轴 unit 必须来自源数据/材料 |
-
-## 导出合规复检（`result.json` 的 `export_check`）
-
-PNG ≥300dpi、PDF 字体嵌入（Type42）、SVG 文字可编辑、命名图层可拆。
-
-## 交付标准（对应评分）
-
-- **可编辑源文件**：`chart.svg`，文字矢量、可继续编辑（`svg.fonttype=none`）。
-- **导出件**：`chart.pdf`（矢量、字体嵌入）+ `chart.png`（≥300dpi 预览）。
-- **溯源清单**：`provenance.json` 与 `result.json`，逐条列出系列/数据点的来源、门禁结果与导出检查。
-- **异常处理**：数据缺列、空值、量级异常、字体缺失、图型不支持、渲染失败等均有明确处置。
+| `SKILL.md` | Skill 主体 |
+| `scripts/build_from_template.py` | 模板套用 + 继承证据 + 溢出检查 |
+| `examples/plan_example.json` | 最小调用示例（标注为示例） |
 
 ## 适用与不适用
 
-适用：柱状图、折线图、散点图、箱线图，以及带误差线、显著性标注的科研数据图表。
-不适用：机制/通路示意图、海报封面版式设计、艺术插画与图像美化。
+适用：在既定模板里做学术汇报、母版版式继承、版式约束与一致性。
+不适用：论文正文写作、数据图表数值计算、原创模板设计。

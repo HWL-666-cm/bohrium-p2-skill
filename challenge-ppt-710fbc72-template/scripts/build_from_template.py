@@ -29,6 +29,79 @@ import os
 import sys
 
 
+def _norm(s):
+    import re as _re
+    s = str(s or "")
+    s = _re.sub(r"\s+", "", s)
+    for a, b in [("（", "("), ("）", ")"), ("，", ","), ("：", ":"), ("；", ";"), ("％", "%")]:
+        s = s.replace(a, b)
+    return s
+
+
+def load_corpus(paths):
+    """把论文/材料读成归一化字符串，作为页面数字与引文核对的依据。"""
+    if not paths:
+        return None
+    buf = []
+    for p in paths:
+        p = (p or "").strip()
+        if not p:
+            continue
+        if os.path.isdir(p):
+            for root, _, files in os.walk(p):
+                for fn in files:
+                    if fn.lower().endswith((".txt", ".md", ".csv", ".json", ".tsv")):
+                        try:
+                            buf.append(open(os.path.join(root, fn), "r", encoding="utf-8", errors="ignore").read())
+                        except Exception:
+                            pass
+        elif os.path.exists(p):
+            try:
+                buf.append(open(p, "r", encoding="utf-8", errors="ignore").read())
+            except Exception:
+                pass
+    return _norm("\n".join(buf)) if buf else None
+
+
+def verify_content(plan, corpus):
+    """
+    页内内容核验（对应"结果正确性 15 分"）：
+    - 页面上每个数字必须能在材料原文里找到（逐字符，防抄错/取整）；
+    - 每页 quote（若有）必须是原文逐字子串。
+    返回 (errors, warnings, checked)。
+    """
+    import re as _re
+    num_re = _re.compile(r"\d+(?:\.\d+)?")
+    errors, warnings, checked = [], [], 0
+    if corpus is None:
+        warnings.append("未提供材料语料，跳过数字核验（建议用 --paper 指向 /input）")
+        return errors, warnings, checked
+    for idx, sl in enumerate(plan.get("slides", []), 1):
+        no = sl.get("no") or sl.get("slide_no") or idx
+        texts = [str(sl.get("title", ""))] + [str(p) for p in sl.get("points", [])]
+        for f_ in sl.get("figures") or []:
+            texts.append(str(f_.get("caption", "")))
+            texts.append(str(f_.get("ref", "")))
+        for t in texts:
+            for num in num_re.findall(t):
+                checked += 1
+                if _norm(num) in corpus:
+                    continue
+                # 年份(1900-2100)与个位页码属版式信息，不按论文内容核，只告警
+                try:
+                    v = float(num)
+                except ValueError:
+                    v = None
+                if v is not None and (1900 <= v <= 2100 and v == int(v)):
+                    warnings.append(f"第 {no} 页数字 {num} 像年份，未在论文中出现（按版式信息处理）")
+                    continue
+                errors.append(f"第 {no} 页数字 {num} 在论文里找不到（可能抄错/取整/编造）")
+        q = sl.get("quote")
+        if q and _norm(q) not in corpus:
+            errors.append(f"第 {no} 页引文「{str(q)[:25]}…」在论文里找不到（材料外内容）")
+    return errors, warnings, checked
+
+
 def get_layouts(prs):
     """列出模板的版式与占位符结构。"""
     out = []
@@ -117,9 +190,11 @@ def fill_slide(slide, spec, prs):
                 para.level = 0
             used.append({"role": "body", "placeholder": body.name,
                          "idx": body.placeholder_format.idx})
-    # 图片（等比缩放，不拉伸）
+    # 图片（等比缩放，不拉伸；多图并排自动分格）
     figs = []
-    for fig in (spec.get("figures") or []):
+    fig_list = spec.get("figures") or []
+    n_figs = len(fig_list)
+    for fi, fig in enumerate(fig_list):
         path = fig.get("path")
         if not path or not os.path.exists(path):
             figs.append({"ref": fig.get("ref", ""), "placed": False, "reason": "文件不存在或未给"})
@@ -136,9 +211,17 @@ def fill_slide(slide, spec, prs):
                     continue
             if box is None:
                 W, H = prs.slide_width, prs.slide_height
-                box = (int(W * 0.55), int(H * 0.30), int(W * 0.40), int(H * 0.55))
+                area_l, area_t = int(W * 0.52), int(H * 0.26)
+                area_w, area_h = int(W * 0.44), int(H * 0.60)
+                if n_figs > 1:
+                    # 多图并排：横向等分，避免重叠
+                    slot_w = area_w // n_figs
+                    box = (area_l + fi * slot_w, area_t, slot_w - 8000, area_h)
+                else:
+                    box = (area_l, area_t, area_w, area_h)
             info = fit_image_into(slide, path, box, prs)
-            info.update({"ref": fig.get("ref", ""), "placed": True, "caption": fig.get("caption", "")})
+            info.update({"ref": fig.get("ref", ""), "placed": True,
+                         "caption": fig.get("caption", ""), "slot": fi + 1, "slots": n_figs})
             figs.append(info)
         except Exception as e:
             figs.append({"ref": fig.get("ref", ""), "placed": False, "reason": str(e)})
@@ -245,6 +328,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--template", default=None, help="组织方给的 .pptx/.potx 模板")
     ap.add_argument("--plan", default=None)
+    ap.add_argument("--paper", action="append", default=[], help="论文/材料路径（文件或目录），可多次给；用于页面数字核验")
     ap.add_argument("--out", default="output")
     ap.add_argument("--name", default="deck")
     ap.add_argument("--inspect", action="store_true", help="只打印模板的版式与占位符")
@@ -273,6 +357,20 @@ def main():
     plan = json.load(open(args.plan, "r", encoding="utf-8"))
     os.makedirs(args.out, exist_ok=True)
     slide_specs = plan.get("slides", [])
+
+    # 内容核验：页面数字/引文必须能在论文里找到（error 时停止）
+    corpus = load_corpus(args.paper + ["/input"])
+    c_errors, c_warnings, c_checked = verify_content(plan, corpus)
+    if c_errors:
+        print("=" * 60)
+        print(f"内容核验未通过：{len(c_errors)} 个错误（页面数字与论文不一致或引文材料外）")
+        for e in c_errors:
+            print(f"  [ERROR] {e}")
+        print("=" * 60)
+        print("请修正 plan（改用论文原文的数字/引文）后重跑。")
+        sys.exit(2)
+    for w in c_warnings:
+        print(f"[WARN] {w}")
 
     # 有模板就真套用；没有则如实记录用了默认母版
     template_used = bool(args.template and os.path.exists(args.template))
@@ -329,6 +427,7 @@ def main():
         "available_layouts": [l["name"] for l in layouts_info],
         "figure_placement": all_figs,
         "overflow_warnings": overflow,
+        "content_check": {"numbers_checked": c_checked, "errors": 0, "warnings": c_warnings},
         "layout_check": layout_check,
         "export": export,
     }

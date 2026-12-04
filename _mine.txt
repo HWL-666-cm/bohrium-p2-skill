@@ -1,4 +1,8 @@
 ATTEMPT_ID	CREATED_AT	STATUS	SCORE	CHALLENGE
+141612	2026-12-04 17:41 +08:00	submitted	-	challenge-1bd90d8a  科研数据图表生成与编辑
+141577	2026-12-04 17:26 +08:00	submitted	-	challenge-98e5a474  科研示意图生成与编辑
+141210	2026-12-04 14:51 +08:00	scored	72	ppt-6ad93034  学术 PPT 生成与编辑
+140956	2026-12-04 13:39 +08:00	scored	65.6667	ppt-6ad93034  学术 PPT 生成与编辑
 140584	2026-12-04 09:50 +08:00	scored	63	ppt-710fbc72  学术 PPT 模板与格式适配
 140109	2026-12-03 23:36 +08:00	scored	58.3333	ppt-710fbc72  学术 PPT 模板与格式适配
 140104	2026-12-03 23:34 +08:00	scored	62	challenge-9034312d  实验装置与技术路线图
@@ -55,7 +59,3 @@ ATTEMPT_ID	CREATED_AT	STATUS	SCORE	CHALLENGE
 105953	2026-11-25 08:48 +08:00	pending_review	-	product-arena-05-64faa4a2  写作09｜方法与实验章节写作
 104849	2026-11-24 21:54 +08:00	pending_review	-	product-arena-10-760d1a0b  阅读15｜文献知识图谱构建
 104566	2026-11-24 20:43 +08:00	pending_review	-	product-arena-09-0e8befd4  阅读14｜Nanopublication
-104330	2026-11-24 19:50 +08:00	scored	0	product-arena-02-7051d92d  写作02｜学术语言润色
-104329	2026-11-24 19:50 +08:00	scored	0	product-arena-03-429cc14d  写作04｜参考文献与引用管理
-104328	2026-11-24 19:49 +08:00	pending_review	-	product-arena-06-6d8cf72b  阅读10｜文献总结与结构化笔记
-104327	2026-11-24 19:49 +08:00	pending_review	-	product-arena-01-5a9928c1  阅读03｜文献翻译

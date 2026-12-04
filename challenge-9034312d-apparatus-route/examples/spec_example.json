@@ -94,7 +94,7 @@
       "source_ref": [
         "示例材料 第5段"
       ],
-      "quote": "评估与验证后输出结果"
+      "quote": "评估与验证之后提交结果输出"
     },
     {
       "from": "s4",
@@ -109,5 +109,25 @@
   ],
   "uncertainties": [],
   "human_review_items": [],
-  "change_log": []
+  "change_log": [],
+  "legend": [
+    {
+      "kind": "milestone"
+    },
+    {
+      "kind": "output"
+    },
+    {
+      "kind": "process"
+    },
+    {
+      "kind": "stage"
+    },
+    {
+      "type": "flow"
+    },
+    {
+      "type": "recycle"
+    }
+  ]
 }
