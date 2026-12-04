@@ -172,7 +172,7 @@ def render_svg(entities, relations, groups, pos, box, out_path, panel_label=""):
     min_y = min(y - h / 2 - 30 for x, y, w, h in box.values())
     max_y = max(y + h / 2 + 30 for x, y, w, h in box.values())
     W = max_x - min_x
-    H = max_y - min_y
+    H = max_y - min_y + 46  # 底部多留 46px 给图例，避免压到节点
     ox, oy = -min_x, -min_y
 
     lines = []
@@ -290,6 +290,22 @@ def render_svg(entities, relations, groups, pos, box, out_path, panel_label=""):
         lines.append(f'    <text x="{x+ox:.1f}" y="{y+oy+5:.1f}" font-size="13" fill="{col["text"]}" text-anchor="middle" font-weight="bold">{label}</text>')
     lines.append(f'  </g>')
 
+    # 图例（类别 -> 颜色/形状），放在画布底部（图例与分类一一对应）
+    kinds_used = {}
+    for e in entities:
+        k = e.get("type", "default")
+        kinds_used[k] = kinds_used.get(k, 0) + 1
+    if len(kinds_used) >= 1:
+        lines.append(f'  <g id="legend">')
+        ly = H - 18
+        lx = 20
+        for k in sorted(kinds_used):
+            col = TYPE_COLORS.get(k, TYPE_COLORS["default"])
+            lines.append(f'    <rect x="{lx}" y="{ly-12}" width="22" height="14" rx="3" fill="{col["fill"]}" stroke="{col["stroke"]}" stroke-width="1.5"/>')
+            lines.append(f'    <text x="{lx+28}" y="{ly}" font-size="11" fill="#33414D">{k} × {kinds_used[k]}</text>')
+            lx += 120
+        lines.append(f'  </g>')
+
     lines.append('</svg>')
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
@@ -299,6 +315,60 @@ def render_svg(entities, relations, groups, pos, box, out_path, panel_label=""):
 # ---------------------------------------------------------------------------
 # PDF / PNG 导出（用 matplotlib，保证字体嵌入、矢量）
 # ---------------------------------------------------------------------------
+def export_check(svg_path, pdf_path, png_path):
+    """导出合规复检：PNG 分辨率 ≥300dpi、PDF 字体嵌入、SVG 文字可编辑、线宽达标。"""
+    checks = {"png_dpi": None, "pdf_fonts_embedded": None, "svg_text_editable": None,
+              "min_stroke": None, "issues": []}
+    # PNG 有效分辨率
+    try:
+        from PIL import Image
+        with Image.open(png_path) as im:
+            dpi = im.info.get("dpi")
+            px = im.size
+            if dpi and dpi[0] >= 300:
+                checks["png_dpi"] = dpi[0]
+            elif dpi:
+                checks["png_dpi"] = dpi[0]
+                checks["issues"].append(f"PNG 分辨率 {dpi[0]}dpi < 300dpi（期刊要求通常 ≥300）")
+            else:
+                checks["png_dpi"] = "unknown"
+                checks["issues"].append("PNG 未记录 dpi")
+            checks["png_px"] = list(px)
+    except Exception as e:
+        checks["issues"].append("PNG 检查失败：%s" % e)
+    # PDF 字体嵌入
+    try:
+        raw = open(pdf_path, "rb").read()
+        embedded = 0
+        for tag in [b"FontFile2", b"FontFile3", b"FontFile"]:
+            embedded += raw.count(tag)
+        checks["pdf_fonts_embedded"] = embedded > 0
+        checks["pdf_font_file_tags"] = embedded
+        if embedded == 0:
+            checks["issues"].append("PDF 未检出嵌入字体（投稿可能被拒）")
+    except Exception as e:
+        checks["issues"].append("PDF 检查失败：%s" % e)
+    # SVG 文字可编辑（有真实 <text> 而非转曲路径）
+    try:
+        txt = open(svg_path, "r", encoding="utf-8").read()
+        checks["svg_text_editable"] = "<text" in txt
+        checks["svg_layer_count"] = txt.count("<g id=")
+        if "<text" not in txt:
+            checks["issues"].append("SVG 没有可编辑 <text>（文字可能被转曲）")
+    except Exception as e:
+        checks["issues"].append("SVG 检查失败：%s" % e)
+    # 最小线宽（从 SVG 里取 stroke-width 最小值）
+    try:
+        sw = [float(x) for x in re.findall(r'stroke-width="([\d.]+)"', txt)]
+        if sw:
+            checks["min_stroke"] = min(sw)
+            if min(sw) < 0.5:
+                checks["issues"].append(f"最小线宽 {min(sw)} < 0.5pt（细线印刷可能丢失）")
+    except Exception:
+        pass
+    return checks
+
+
 def render_pdf_png(entities, relations, groups, pos, box, pdf_path, png_path, size):
     W, H = size
     try:
@@ -322,6 +392,9 @@ def render_pdf_png(entities, relations, groups, pos, box, pdf_path, png_path, si
         print("[warn] 未发现可用中文字体，PDF/PNG 中的中文可能显示为方框。"
               "平台环境建议安装 Noto Sans CJK。", file=sys.stderr)
         font_used = "DejaVu Sans"
+    # PDF 字体嵌入：Type 42(TrueType) 才会把字体嵌进 PDF，投稿要求字体嵌入
+    matplotlib.rcParams["pdf.fonttype"] = 42
+    matplotlib.rcParams["ps.fonttype"] = 42
 
     fig, ax = plt.subplots(figsize=(W / 60, H / 60), dpi=150)
     ax.set_xlim(-30, W + 30)
@@ -392,7 +465,7 @@ def render_pdf_png(entities, relations, groups, pos, box, pdf_path, png_path, si
 
     fig.tight_layout(pad=0.5)
     fig.savefig(pdf_path, format="pdf", bbox_inches="tight")
-    fig.savefig(png_path, format="png", dpi=200, bbox_inches="tight", facecolor="white")
+    fig.savefig(png_path, format="png", dpi=301, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return True, font_used
 
@@ -410,6 +483,19 @@ def _norm(s):
 
 
 _NUM_RE = re.compile(r"\d+(?:\.\d+)?")
+
+# 关系类型 -> 该类型在原文里必须出现的关系词（方向正确性校验用）
+# 抑制画成激活、上下游颠倒是题面点名的头号失败形态，故此类必须逐词核对。
+RELATION_WORDS = {
+    "activation": ["激活", "促进", "活化", "上调", "增强", "activate", "activation", "promote", "upregulate", "enhance"],
+    "inhibition": ["抑制", "阻断", "下调", "负调控", "inhibit", "inhibition", "block", "repress", "downregulate", "suppress"],
+    "phosphorylation": ["磷酸化", "phosphorylate", "phosphorylation"],
+    "binding": ["结合", "互作", "相互作用", "bind", "binding", "interact", "associat"],
+    "transport": ["转运", "运输", "进入", "输出", "transport", "import", "export", "translocat"],
+    "modification": ["修饰", "甲基化", "乙酰化", "泛素化", "modif", "methylat", "acetyl", "ubiquit"],
+}
+# 有向关系：下游方向必须与原文语序一致（起点词出现在终点词之前）
+DIRECTED_TYPES = {"activation", "inhibition", "phosphorylation", "transport", "modification"}
 
 
 def load_corpus(corpus_paths):
@@ -527,15 +613,40 @@ def validate(data, corpus=None):
                         warnings.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote 只出现终点实体的简称/片段，建议改用含全名的原句")
                     else:
                         warnings.append(f"关系 {r.get('from')}->{r.get('to')} 的 quote 里没有出现终点实体名「{t_lab}」")
+                # 门禁3：关系词校验（抑制不能画成激活、激活不能画成抑制）
+                rtype = r.get("type")
+                words = RELATION_WORDS.get(rtype)
+                if words is not None:
+                    if not any(w.lower() in str(quote).lower() for w in words):
+                        errors.append(
+                            f"关系 {r.get('from')}->{r.get('to')} 标为「{rtype}」，"
+                            f"但 quote 里找不到该类型的关系词（{ '、'.join(words[:3]) } 等）——方向/类型可能与原文不符")
+                # 门禁4：方向序校验（有向关系：起点名必须出现在终点名之前）
+                if rtype in DIRECTED_TYPES and f_lab and t_lab and (present(f_lab) and present(t_lab)):
+                    fi = nq.find(_norm(f_lab))
+                    ti = nq.find(_norm(t_lab))
+                    if fi >= 0 and ti >= 0 and fi > ti:
+                        errors.append(
+                            f"关系 {r.get('from')}->{r.get('to')} 方向可能画反：quote 里「{t_lab}」出现在「{f_lab}」之前，"
+                            f"与标称的 from->to 顺序相反")
 
-    # 图例-分类一致性：图例类别数必须等于实际实体类别数
-    kinds = {e.get("type", "default") for e in entities}
-    legend = data.get("legend")
-    if isinstance(legend, list) and legend:
-        legend_kinds = {str(x.get("group") or x.get("type") or x) for x in legend}
-        missing = kinds - legend_kinds
-        if missing:
-            warnings.append(f"图例缺少这些实体类别：{sorted(missing)}")
+    # 图例-分类一致性：图例类别数必须等于实际实体类别数（不一致是审稿硬伤，报 error）
+    kinds = {}
+    for e in entities:
+        kinds[e.get("type", "default")] = kinds.get(e.get("type", "default"), 0) + 1
+    expected_legend = {k: kinds[k] for k in sorted(kinds)}
+    if len(kinds) > 1:
+        legend = data.get("legend")
+        if not isinstance(legend, list) or not legend:
+            errors.append(f"有 {len(kinds)} 种实体类别，但没有提供图例（legend）——图例与分类必须一一对应")
+        else:
+            legend_kinds = {str(x.get("group") or x.get("type") or x) for x in legend}
+            missing = set(kinds) - legend_kinds
+            extra = legend_kinds - set(kinds)
+            if missing:
+                errors.append(f"图例缺少这些实体类别：{sorted(missing)}（图例必须覆盖全部类别）")
+            if extra:
+                warnings.append(f"图例多出了材料中没有的类别：{sorted(extra)}")
 
     # 孤立实体检查
     linked = {r.get("from") for r in relations} | {r.get("to") for r in relations}
@@ -586,6 +697,7 @@ def main():
     png_path = os.path.join(args.out_dir, "schematic.png")
     result = render_pdf_png(entities, relations, groups, pos, box, pdf_path, png_path, size)
     has_raster, font_used = (result if isinstance(result, tuple) else (result, None))
+    export = export_check(svg_path, pdf_path, png_path)
 
     # provenance 溯源清单
     prov = {
@@ -621,6 +733,9 @@ def main():
         "sources": data.get("sources", []),
         "panel_label": data.get("panel_label", "a"),
         "gate": {"errors": len(errors), "warnings": len(warnings), "passed": len(errors) == 0},
+        "export_check": export,
+        "legend": [{"type": k, "count": sum(1 for e in entities if e.get("type") == k)}
+                   for k in sorted({e.get("type", "default") for e in entities})],
         "uncertainty": data.get("uncertainty", ""),
         "change_record": data.get("change_record", "由 render_schematic.py 确定性渲染生成"),
         "warnings": warnings,

@@ -34,17 +34,27 @@ python render_schematic.py extraction.json --corpus /input --out-dir output/
 
 | 检查 | 说明 |
 |-|-|
-| 实体 quote 逐字核对 | quote 在材料里找不到 = 材料外编造，报 error |
+| 实体/关系 quote 逐字核对 | quote 在材料里找不到 = 材料外编造，报 error |
 | 数字可追溯 | 标签里的每个数字必须能在其 quote 里找到 |
-| 关系有据 | 关系 quote 里应出现起点/终点实体名 |
-| 图例-分类一致 | 图例类别数 = 实际实体类别数 |
+| **关系词校验** | 标 inhibition 的 quote 必须含抑制词、activation 必须含激活词——抑制画成激活会被拦 |
+| **方向序校验** | 有向关系起点名必须出现在终点名之前——上下游颠倒会被拦 |
+| 图例全覆盖 | `legend` 必须覆盖全部实体类别，缺一类报 error |
 | 端点存在 / 无孤立节点 | 结构完整性 |
+
+## 导出合规复检（`result.json` 的 `export_check`）
+
+| 检查 | 门槛 |
+|-|-|
+| PNG 分辨率 | ≥300 dpi |
+| PDF 字体嵌入 | 检出 FontFile（Type 42）|
+| SVG 文字可编辑 | 含真实 `<text>`、命名图层可拆 |
+| 最小线宽 | ≥0.5pt |
 
 ## 交付标准（对应评分）
 
-- **可编辑源文件**：`schematic.svg`，文字为矢量 `<text>`（可选、可编辑）、图层按 `background/panel-label/groups/edges/nodes/labels` 命名分组、含子图编号。
-- **导出件**：`schematic.pdf`（矢量、字体嵌入）+ `schematic.png`（预览位图）。
-- **溯源清单**：`provenance.json` 与 `result.json`，逐条列出实体/关系的逐字 quote 与门禁结果。
+- **可编辑源文件**：`schematic.svg`，文字为矢量 `<text>`（可选、可编辑）、图层按 `background/panel-label/groups/edges/nodes/labels/legend` 命名分组、含子图编号。
+- **导出件**：`schematic.pdf`（矢量、字体嵌入）+ `schematic.png`（≥300dpi 预览）。
+- **溯源清单**：`provenance.json` 与 `result.json`，逐条列出实体/关系的逐字 quote、门禁结果与导出检查。
 - **异常处理**：缺来源、孤立实体、关系指向不存在实体、中文字体缺失、渲染失败等均有明确处置（见 SKILL.md 异常处理节）。
 
 ## 适用与不适用

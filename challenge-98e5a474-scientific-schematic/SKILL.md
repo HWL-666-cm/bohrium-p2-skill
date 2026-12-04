@@ -29,6 +29,7 @@ description: 从科研材料（论文文字/数据表/草图描述）抽取实�
   "case_id": "从 case.json 取",
   "title": "图标题（简短，来自材料主题）",
   "panel_label": "a",
+  "legend": [ { "type": "receptor", "label": "受体" }, { "type": "kinase", "label": "激酶" } ],
   "groups": [
     { "label": "细胞膜", "members": ["rtk"] }
   ],
@@ -43,13 +44,18 @@ description: 从科研材料（论文文字/数据表/草图描述）抽取实�
 }
 ```
 
+> `legend` 必须覆盖 entities 里出现的全部 `type`（缺一类报 error）。
+
 **抽取硬规则（决定"结果正确性"15 分）**：
 - 每个 `entity` 和 `relation` **必须带 `quote`——从材料原文逐字摘的句子**（这是本 Skill 最重要的一条）。门禁会逐字核对：quote 在材料里找不到 = 该元素是材料外编造，直接报 error。
 - 实体标签里出现的**每个数字**（浓度、时间、剂量、数值）必须能在它自己的 quote 里找到，否则报错。
-- 关系 quote 里必须能看到起点和终点实体的名字（用简称也可，但建议用含全名的原句）。
+- **关系类型与方向必须与原文一致，门禁会逐词核对**：
+  - 标 `inhibition` 的 quote 里必须有"抑制/阻断/下调/inhibit"等抑制词；标 `activation` 的必须有"激活/促进/上调/activate"等——**抑制画成激活会被拦住**；
+  - 有向关系（激活/抑制/磷酸化/转运/修饰）的 quote 里，起点实体名必须出现在终点实体名**之前**——**上下游颠倒会被拦住**；
+  - 拿不准方向时用 `regulation` 或 `unknown`，并在 `label` 里注明"方向未定"，**绝不臆测方向**。
 - `entity.type` 只能取：`gene / protein / complex / small_molecule / receptor / kinase / tf / cell / compartment`（其他统一 `default`）。
-- `relation.type` 只能取：`activation / inhibition / binding / phosphorylation / modification / transport / regulation / unknown`。**方向必须与材料一致**：抑制是抑制、激活是激活，上下游不可颠倒；拿不准方向时用 `regulation` 或 `unknown`，并在 `label` 里注明"方向未定"，**绝不臆测方向**。
 - **包含关系（A 由 B、C 组成 / A 内含 B）用 `groups`，不能画成箭头**——包含是"装在里面"，不是"流向"。
+- **图例必须覆盖全部实体类别**：有几类实体就要在 `legend` 里列几类（缺一类报 error）——图例与分类不一致是审稿硬伤。
 - **不存在的实体/关系不得写入**。材料没提到的基因名、浓度、时间点、单位一律不出现。
 
 **反向清点（漏实体是最常见的失分点，务必做）**：

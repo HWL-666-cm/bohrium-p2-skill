@@ -1,86 +1,135 @@
 ---
-name: academic-ppt-genedit
-description: 面向「学术 PPT 生成与编辑」任务的 Agent Skill：从论文生成可编辑学术 PPT，或按指令就地编辑已有 PPT（改内容、换受众/语言、插入图表、保留母版），每条修改带原因、可回退。当用户要生成学术逐页演示稿、按指令改已有汇报稿、压缩扩写页面、换听众或换语言改写时使用。输出含可编辑 .pptx 源文件与结构化结果。
+name: scientific-schematic-generator
+description: 从科研材料（论文文字/数据表/草图描述）抽取实体与关系，生成可编辑的科研关系/机制示意图（SVG 矢量源文件 + PDF/PNG 导出件），并保留每个元素的来源定位。用于把实验流程、结构关系、机制链条画成可追溯、可继续编辑、可投稿的图。适用场景：机制图、信号通路图、结构关系图、概念示意图；不适用：统计图表数值计算、海报封面版式设计、艺术插画美化。
 ---
 
-# 学术 PPT 生成与编辑
+# 科研关系/机制示意图生成 Skill
 
-> 执行铁律：页面上的每个数字、单位、方法名、结论、图表引用都必须来自论文原文，禁止编造。编辑已有稿时，保留原母版/版式，改完另存，不覆盖原稿，每条修改记录原因。
-> 本题焦点：既要能从论文生成，又要能按指令改已有稿（压缩/扩写/换受众/换语言/插图表），且版本可回退。
+## 1. 本 Skill 要解决什么
 
-## 1. 工作流程
+把一段科研材料（论文段落、数据表、草图描述）变成一张**科学上正确、可继续编辑、可逐条溯源**的关系示意图。
 
-### 生成模式（没有起始稿时）
-1. 读 `/input/case.json` 与论文，提取主线（问题→做法→证据→结论）；
-2. 写 `deck_plan.json`：每页一个 `claim`（主张）+ `points`（要点）+ `figures`（图/表引用**含图片路径**）+ `notes`（讲解备注）+ 可选 `rewrite`（改写指令）+ `source`（论文定位）；
-3. 运行 `python /skills/weekly-skill/scripts/build_deck.py --plan deck_plan.json --out /app/output --name talk`，生成可编辑 pptx + 版式复检 + 导出复检。
+判对的标准（按平台评分）只有三条，与"好看"无关：
+1. **正确**：图中每个实体、每条关系、每个数值与单位都能追溯回来源材料，不能有材料里不存在的基因名/浓度/时间点/单位。
+2. **一致**：箭头方向、图例、颜色映射与来源逐项一致；改了数据图能同步重绘。
+3. **可编辑可投稿**：交付**可编辑矢量源文件**（SVG，文字可选、图层可拆）+ 合规导出件（PDF 字体嵌入 / PNG 预览），不能只给位图。
 
-**单页结构示例**：
-```json
-{
-  "no": 4, "claim": "准确率较基线显著提升",
-  "points": ["TS 从 72.1% 提升到 85.6%", "n=120 个雾样本"],
-  "figures": [ { "ref": "表2", "path": "/input/tab2.png", "caption": "准确率对比",
-                 "kind": "own", "source": "论文结果·表2" } ],
-  "rewrite": { "mode": "audience|language|compress|expand", "target": "评审|英文" },
-  "notes": "强调数值来自原表", "source": "论文结果·第8页"
-}
-```
+## 2. 强制工作流程（必须按顺序，不可跳步）
 
-- `figures[].path` 指向材料里的图/表图片，脚本会**等比缩放插入（绝不拉伸）**，并在 `result.json` 的 `figure_placement` 记录原始像素/放置尺寸/`aspect_preserved`；题面把"图表插入"列为评分要素，有图就必须给。
-- `rewrite` 是内容编辑指令：`audience`（换受众，如评审/导师/同行）、`language`（换语言）、`compress`（压缩）、`expand`（扩写）。**实际改写文本由你按指令写进 `points`**，脚本负责落页、保留术语数字原样，并在 `rewrites` 里记录改了什么。
+### 第 1 步：读真实输入，不假设内容
+- 从 `/input/case.json` 与 `task.md` 读取案例输入，读取实际提供的材料文件（PDF/文本/数据表）。
+- **禁止**根据标题或领域标签臆测内容。PDF 解析拿到的是原始 PDF，不是已抽取好的答案层，必须真正读文件。
+- 若材料缺失、无法读取、或关键信息无法判断，在结果里**如实说明**，不得补造。
 
-### 编辑模式（`/input` 有起始 pptx 或要求改已有稿）
-1. 读起始稿，确认原母版/版式；
-2. 写 `deck_plan.json` 的 `edits` 数组，每条指定改哪页、改什么、为什么改：
+### 第 2 步：抽取实体、关系、分组，写结构 JSON
+从材料中抽取并写入 `extraction.json`，结构如下（字段名固定）：
 
 ```json
 {
-  "case_id": "<回填>",
-  "title": "<标题>",
-  "source": "</input 下的起始 pptx 路径>",
-  "edits": [
-    { "slide_no": 2, "title": "改后的主张", "points": ["压缩后的要点"], "notes": "新的讲解", "reason": "按评审反馈压缩" }
+  "case_id": "从 case.json 取",
+  "title": "图标题（简短，来自材料主题）",
+  "panel_label": "a",
+  "legend": [ { "type": "receptor", "label": "受体" }, { "type": "kinase", "label": "激酶" } ],
+  "groups": [
+    { "label": "细胞膜", "members": ["rtk"] }
+  ],
+  "entities": [
+    { "id": "rtk", "label": "受体酪氨酸激酶 RTK", "type": "receptor",
+      "source_ref": "材料·第1段", "quote": "受体酪氨酸激酶 RTK 位于细胞膜上" }
+  ],
+  "relations": [
+    { "id": "r1", "from": "rtk", "to": "ras", "type": "activation", "label": "激活",
+      "source_ref": "材料·第2段", "quote": "RTK 激活 Ras" }
   ]
 }
 ```
 
-3. 运行 `python /skills/weekly-skill/scripts/build_deck.py --plan deck_plan.json --source 原稿.pptx --out /app/output --name talk_v2`，脚本就地改写并**另存新文件**，保留母版。
+> `legend` 必须覆盖 entities 里出现的全部 `type`（缺一类报 error）。
 
-### 生成后必看的三项复检（`result.json`）
-- `layout_check`：逐页元素是否出界、文字是否可能溢出；
-- `figure_placement`：每张图是否等比（`aspect_preserved`）、有没有被拉伸；
-- `export`：是否导出 PDF、渲染器是什么、字体/图片问题（无渲染器时如实记录）。
+**抽取硬规则（决定"结果正确性"15 分）**：
+- 每个 `entity` 和 `relation` **必须带 `quote`——从材料原文逐字摘的句子**（这是本 Skill 最重要的一条）。门禁会逐字核对：quote 在材料里找不到 = 该元素是材料外编造，直接报 error。
+- 实体标签里出现的**每个数字**（浓度、时间、剂量、数值）必须能在它自己的 quote 里找到，否则报错。
+- **关系类型与方向必须与原文一致，门禁会逐词核对**：
+  - 标 `inhibition` 的 quote 里必须有"抑制/阻断/下调/inhibit"等抑制词；标 `activation` 的必须有"激活/促进/上调/activate"等——**抑制画成激活会被拦住**；
+  - 有向关系（激活/抑制/磷酸化/转运/修饰）的 quote 里，起点实体名必须出现在终点实体名**之前**——**上下游颠倒会被拦住**；
+  - 拿不准方向时用 `regulation` 或 `unknown`，并在 `label` 里注明"方向未定"，**绝不臆测方向**。
+- `entity.type` 只能取：`gene / protein / complex / small_molecule / receptor / kinase / tf / cell / compartment`（其他统一 `default`）。
+- **包含关系（A 由 B、C 组成 / A 内含 B）用 `groups`，不能画成箭头**——包含是"装在里面"，不是"流向"。
+- **图例必须覆盖全部实体类别**：有几类实体就要在 `legend` 里列几类（缺一类报 error）——图例与分类不一致是审稿硬伤。
+- **不存在的实体/关系不得写入**。材料没提到的基因名、浓度、时间点、单位一律不出现。
 
-### 数字与证据核验（对应"结果正确性 15 分"，必做）
-运行脚本时用 `--corpus /input` 指向材料，脚本会**先核验再生成**：
-- **页面每个数字必须能在材料原文里找到**（逐字符，防抄错、防按印象取整——`0.847` 不能写成 `0.85`）；
-- 每页 `quote` 必须是原文**逐字子串**（防编造）。
-有 error 时**停止生成**并报出是哪页哪个数字；修正 plan 后重跑。核验结果写入 `result.json` 的 `fact_check`。
+**反向清点（漏实体是最常见的失分点，务必做）**：
+清单写完后倒过来查一遍——通读材料时看到的每个具名实体、每次相互作用、每个数值与单位，逐一确认在清单里有一行。**材料里出现但决定不入图的，也要在 `uncertainty` 里登记"不入图+原因"，不得静默遗漏。** 图面元素数应 ≥ 清单里"入图"的条数。
 
-**做法要求：先事实后页面。** 从材料先抽一张"事实表"（关键数字/结论/图注 → 来源页/节/图号），再据此写 `plan.json`——页面上的每个数字都要能在事实表里指到出处。
+### 第 3 步：门禁校验（必须先过，再渲染）
+```bash
+python render_schematic.py extraction.json --corpus /input --validate
+```
+门禁逐条核对（有 error 时退出码非 0，**必须修 spec 重跑，不得渲染未通过的 spec**）：
+- 每个实体/关系的 `quote` 必须能在材料语料里**逐字找到**（找不到 = 材料外内容 → error）；
+- 实体标签里的每个数字必须能在其 quote 里找到（数字不可追溯 → error）；
+- 关系 quote 里应出现起点/终点实体名（否则告警）；
+- 图例类别数 = 实际实体类别数；关系端点存在；无孤立节点。
 
-## 2. 硬规则（决定「结果正确性」）
+### 第 4 步：确定性渲染（交给脚本，不要手写 SVG）
+```bash
+python render_schematic.py extraction.json --corpus /input --out-dir /app/output/<case_id>/
+```
+脚本确定性生成：`schematic.svg`（可编辑源文件，含 `panel-label` 子图编号与命名图层）、`schematic.pdf`（矢量/字体嵌入）、`schematic.png`（预览）、`provenance.json`（逐条溯源清单）、`result.json`。
 
-- 数字、单位、术语、图表编号与论文原文一致，不四舍五入、不按印象取整。
-- 编辑保留原母版/字号/配色/页脚，只在内容层改，不重排版。
-- 每条编辑带 `reason`，改坏可回退（原稿始终保留）。
-- 示意图≠数据图：`figures` 里 `kind != "own"` 的图不能当结果证据。
-- 图表必须**等比缩放**插入，绝不拉伸变形；溢出靠减字数，不靠压小字号。
+**为什么交给脚本**：LLM 手写 SVG 极易画错坐标、把文字转曲、图例错配。脚本把箭头方向、图例配色、字体嵌入、图层分组、子图编号都做成确定性映射。**不要绕开脚本手写 SVG，也不要手工修图——改 spec 重跑。**
 
-## 3. 异常处理
+### 第 5 步：如实汇报
+- 把渲染结果、门禁结果、字体使用情况写入 `result.json`（脚本自动产出）。
+- 输出必须诚实：成功/部分成功/失败要区分；部分成功要写清局限（哪些实体/关系未能确定、为什么）。
 
-| 异常 | 处理 |
+## 3. 输出契约（result.json）
+
+每个案例在 `/app/output/<case_id>/result.json` 中返回结构化结果。**result.json 由渲染脚本自动生成（`render_schematic.py` 运行时会写出），不要手写。** 正式字段名以运行时 `case.json` 里的 `output_contract` 为准；若平台未提供，脚本默认采用以下字段（脚本会读取并合并 `output_contract` 要求的字段，缺失的补 null，不编造）：
+
+```json
+{
+  "case_id": "从 case.json 取",
+  "status": "success | partial | failed",
+  "summary": "一句话说明产出了什么",
+  "outputs": {
+    "editable_source": "schematic.svg",
+    "exports": ["schematic.pdf", "schematic.png"],
+    "provenance": "provenance.json"
+  },
+  "entities": [ { "id": "...", "label": "...", "source_ref": "..." } ],
+  "relations": [ { "id": "...", "from": "...", "to": "...", "type": "...", "source_ref": "..." } ],
+  "sources": "列出实际读取的材料文件路径",
+  "uncertainty": "未能确定或存疑之处，逐条说明",
+  "change_record": "本次运行做了什么修改/取舍",
+  "warnings": [ "渲染脚本返回的警告，逐条" ]
+}
+```
+
+## 4. 异常处理（可靠体验 10 分的关键）
+
+| 异常情形 | 处理方式 |
 |-|-|
-| 论文缺图 / 图是位图无法取数 | 页面标注"图未提取"，不编造图内容 |
-| 模板槽位不足 | 按主线优先保留必需页，多余内容进备注 |
-| 字体缺失 | 构建器告警；文字仍可编辑 |
-| 页数超限 | 合并支撑性细节，保住主线页 |
-| 编辑的页不存在 | 脚本跳过该条并在 result.json 记录 |
+| 材料缺失/无法读取 | `status=partial`，说明缺什么，不补造 |
+| 关系方向无法判断 | 用 `regulation`/`unknown` 类型并在 label 注明，不臆测 |
+| 材料描述互相矛盾 | 在 `uncertainty` 里列出矛盾点，按更明确的一处建模并说明 |
+| 中文字体缺失 | 脚本会告警；在 result.json 的 warnings 里转述，说明 PDF/PNG 中文可能受影响，但 SVG 仍可编辑 |
+| 渲染脚本报错 | 保留 `extraction.json`（至少交付结构化抽取结果），`status=failed` 并写明错误 |
 
-## 4. 硬约束
+## 5. 硬约束（务必遵守）
 
-- 交付可编辑 .pptx，不是 markdown 大纲。
-- 编辑不覆盖原稿，另存新文件。
-- 不伪造论文中不存在的数字/图表。
-- 结果文件由脚本产出。
+- 交付物必须同时含**可编辑 SVG 源文件 + PDF/PNG 导出件**，不能只给位图。
+- 不提交预制答案、不伪造材料中不存在的数据。
+- 每个元素保留 `source_ref` 来源定位。
+- 预算内（64 次模型请求 / 900 秒）尽早保存诚实的部分交付物，逐步改进。
+
+## 6. 最小调用示例
+
+输入材料（示意）："RTK 激活后激活 Ras，Ras 激活 Raf，Raf 磷酸化 MEK，MEK 磷酸化 ERK，ERK 进入细胞核激活转录因子。"
+
+输出：`examples/output/schematic.svg`（可编辑）、`schematic.pdf`、`schematic.png`、`provenance.json`，以及 `result.json`。完整示例见 `examples/rtk_pathway_example.json` 与 `examples/output/`。
+
+## 7. 补充说明
+
+- 配色、形状、图例与导出规范见 `references/style-guide.md`。
+- 相对基础 Agent 与现成绘图方式的增益、创新边界与局限见 `references/eval-evidence.md`。

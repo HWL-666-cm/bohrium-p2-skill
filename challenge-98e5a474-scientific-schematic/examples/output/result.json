@@ -103,6 +103,37 @@
     "warnings": 1,
     "passed": true
   },
+  "export_check": {
+    "png_dpi": 300.99,
+    "pdf_fonts_embedded": true,
+    "svg_text_editable": true,
+    "min_stroke": 1.4,
+    "issues": [],
+    "png_px": [
+      6115,
+      783
+    ],
+    "pdf_font_file_tags": 2,
+    "svg_layer_count": 7
+  },
+  "legend": [
+    {
+      "type": "kinase",
+      "count": 3
+    },
+    {
+      "type": "receptor",
+      "count": 1
+    },
+    {
+      "type": "small_molecule",
+      "count": 1
+    },
+    {
+      "type": "tf",
+      "count": 1
+    }
+  ],
   "uncertainty": "",
   "change_record": "由 render_schematic.py 确定性渲染生成",
   "warnings": [
