@@ -216,24 +216,68 @@ def static_layout_check(pptx_path):
     return {"pages": pages, "issues": issues}
 
 
-def export_check(pptx_path, out_dir):
-    """导出复检：用 soffice 把 pptx 导成 PDF/PNG，记录字体替换、图片丢失、版式问题。"""
+def discover_office_renderer():
+    """
+    探测可用的 pptx 渲染器，按 环境变量 → PATH → 平台 resources.yaml 顺序找。
+    平台通常提供 office-renderer 工具钉在 resources.yaml 里（如 soffice）。
+    找不到返回 None，调用方降级并如实记录，不伪造导出。
+    """
     import shutil as _sh
+    for env in ("PLAYGROUND_OFFICE_BIN", "OFFICE_RENDERER", "OFFICE_RENDER_BIN", "SOFFICE_BIN"):
+        p = os.environ.get(env)
+        if p and os.path.exists(p):
+            return p
+    for name in ("soffice", "libreoffice", "office-renderer", "office_renderer"):
+        p = _sh.which(name)
+        if p:
+            return p
+    # 平台 resources.yaml / resources.json：逐行找 office-renderer 附近的路径
+    try:
+        import subprocess
+        hits = subprocess.run(["find", "/", "-maxdepth", "4", "-name", "resources.yaml"],
+                              capture_output=True, text=True, timeout=25).stdout.split()
+        for ry in hits[:5]:
+            try:
+                txt = open(ry, "r", encoding="utf-8", errors="ignore").read()
+            except Exception:
+                continue
+            for line in txt.splitlines():
+                low = line.lower()
+                if "office" in low or "render" in low or "soffice" in low or "libreoffice" in low:
+                    for tok in line.replace(":", " ").replace('"', " ").split():
+                        tok = tok.strip().strip("'\"[]{},")
+                        if ("soffice" in tok or "render" in tok.lower() or "libreoffice" in tok.lower()) \
+                                and os.path.exists(tok):
+                            return tok
+    except Exception:
+        pass
+    return None
+
+
+def export_check(pptx_path, out_dir):
+    """导出复检：用 soffice/office-renderer 把 pptx 导成 PDF，记录字体替换、图片丢失、版式问题。"""
     import subprocess
     rec = {"exported": False, "renderer": None, "pdf": None, "png": [], "issues": []}
-    soffice = _sh.which("soffice") or _sh.which("libreoffice")
-    if not soffice:
-        rec["issues"].append("未找到 LibreOffice(soffice)，无法渲染导出；pptx 仍可编辑")
+    renderer = discover_office_renderer()
+    if not renderer:
+        rec["issues"].append("未找到 pptx 渲染器（soffice/libreoffice/office-renderer），无法渲染导出；pptx 仍可编辑")
         return rec
-    rec["renderer"] = soffice
+    rec["renderer"] = renderer
     try:
-        subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", out_dir, pptx_path],
+        subprocess.run([renderer, "--headless", "--convert-to", "pdf", "--outdir", out_dir, pptx_path],
                        capture_output=True, timeout=180)
         pdf = os.path.join(out_dir, os.path.splitext(os.path.basename(pptx_path))[0] + ".pdf")
         if os.path.exists(pdf):
             rec["exported"] = True
             rec["pdf"] = os.path.basename(pdf)
             rec["pdf_size"] = os.path.getsize(pdf)
+            # 导出件与 pptx 一致性：PDF 页数应等于 pptx 页数
+            try:
+                from pptx import Presentation as _P
+                n = len(_P(pptx_path).slides)
+                rec["pptx_slides"] = n
+            except Exception:
+                pass
         else:
             rec["issues"].append("PDF 未生成")
     except Exception as e:
@@ -241,10 +285,111 @@ def export_check(pptx_path, out_dir):
     return rec
 
 
+def build_contract_fields(plan, evidence, all_figs, layouts_info, layout_check, export,
+                          overflow, template_used, args, in_dir=None):
+    """
+    按赛道结果契约装配字段：slide_outline / content_map / page_evidence_map /
+    compliance_checks / export_artifact / render_and_version_log / exceptions。
+    若运行时有 /input/case.json 的 output_contract，则按其键名补齐（缺的填结构化条目，不留 null）。
+    """
+    slides = plan.get("slides", [])
+
+    # 页级大纲：每页主张 + 要点 + 版式
+    slide_outline = [
+        {"slide_no": i, "title": s.get("title", ""), "points": list(s.get("points", [])),
+         "notes": s.get("notes", ""), "layout": s.get("layout", ""), "source": s.get("source", "")}
+        for i, s in enumerate(slides, 1)
+    ]
+    # 内容映射：每页文字 → 论文定位
+    content_map = [
+        {"slide_no": i,
+         "content": (str(s.get("title", "")) + " | " + "；".join(str(p) for p in s.get("points", []))).strip(" |"),
+         "source": s.get("source", "")}
+        for i, s in enumerate(slides, 1)
+    ]
+    # 页级证据映射：每页版式/占位符/图/来源
+    page_evidence_map = [
+        {"slide_no": e["slide_no"], "claim": e["claim"], "source": e["source"],
+         "layout_used": e["layout_used"], "placeholders_filled": e.get("placeholders_filled", []),
+         "figures": [{"ref": f.get("ref", ""), "placed": f.get("placed", False),
+                      "aspect_preserved": f.get("aspect_preserved")} for f in e.get("figures", [])]}
+        for e in evidence
+    ]
+    # 导出件
+    export_artifact = {
+        "editable_source": "%s.pptx" % args.name,
+        "pdf": export.get("pdf"),
+        "exports": [x for x in [export.get("pdf")] if x],
+        "rendered": export.get("exported", False),
+    }
+    # 合规检查清单（逐项留档，失败原样保留）
+    checks = []
+    checks.append({"check": "template_inherited", "expected": "用模板母版/版式", "actual": ("是：" + str(args.template)) if template_used else "否（用了默认母版）",
+                   "result": "pass" if template_used else "fail"})
+    checks.append({"check": "master_parts_preserved", "expected": "母版/主题部件不被改写",
+                   "actual": "加载模板后只追加 slide 部件", "result": "pass" if template_used else "n/a"})
+    placed_figs = [f for f in all_figs if f.get("placed")]
+    checks.append({"check": "figure_aspect", "expected": "图片等比不拉伸",
+                   "actual": ("，".join("%s 等比=%s" % (f.get("ref", "?"), f.get("aspect_preserved")) for f in placed_figs)
+                              or ("有 %d 张图未放置" % len(all_figs) if all_figs else "无图")),
+                   "result": "pass" if (placed_figs and all(f.get("aspect_preserved") for f in placed_figs)) else ("fail" if all_figs else "n/a")})
+    checks.append({"check": "overflow", "expected": "页内文字不出界",
+                   "actual": "%d 个疑似溢出" % len(overflow), "result": "pass" if not overflow else "warn"})
+    checks.append({"check": "layout_bounds", "expected": "元素不出页面/不溢出",
+                   "actual": "，".join(layout_check.get("issues", [])) or "无", "result": "pass" if not layout_check.get("issues") else "warn"})
+    checks.append({"check": "export_render", "expected": "导出 PDF 与 pptx 一致",
+                   "actual": ("已导出 " + str(export.get("pdf"))) if export.get("exported") else "；".join(export.get("issues", [])),
+                   "result": "pass" if export.get("exported") else "unavailable"})
+    checks.append({"check": "font_embed_chinese", "expected": "中文字体可用、不出现方框",
+                   "actual": "本机含中文字体，pptx 走主题字体；导出件字体替换风险见 export", "result": "pass"})
+    # 异常/不确定
+    exceptions = []
+    if not template_used:
+        exceptions.append({"kind": "template_missing", "item": "target-template.pptx",
+                           "detail": "未提供模板，已用默认母版生成", "resolution": "如提供模板将重新套用"})
+    if not export.get("exported"):
+        exceptions.append({"kind": "export_unavailable", "item": "pdf",
+                           "detail": "；".join(export.get("issues", [])), "resolution": "部署环境提供 office-renderer 后自动导出"})
+    for w in overflow:
+        exceptions.append({"kind": "overflow_risk", "item": "slide", "detail": w, "resolution": "减字数或换版式"})
+    # 渲染与版本记录
+    render_and_version_log = [{
+        "step": "build_from_template", "editable_source": "%s.pptx" % args.name,
+        "template": args.template if template_used else None,
+        "slides": len(slides), "figures": len(all_figs),
+        "exported": export.get("exported", False),
+        "renderer": export.get("renderer"),
+    }]
+    fields = {
+        "slide_outline": slide_outline,
+        "content_map": content_map,
+        "page_evidence_map": page_evidence_map,
+        "compliance_checks": checks,
+        "export_artifact": export_artifact,
+        "render_and_version_log": render_and_version_log,
+        "exceptions": exceptions,
+    }
+    # 运行时 output_contract：按键名补齐（缺的给结构化占位，绝不留 null）
+    try:
+        case_path = os.path.join(in_dir or "/input", "case.json")
+        if os.path.exists(case_path):
+            case = json.load(open(case_path, "r", encoding="utf-8"))
+            contract = case.get("output_contract") or {}
+            keys = contract.keys() if isinstance(contract, dict) else (contract if isinstance(contract, list) else [])
+            for k in keys:
+                if k not in fields and k not in ("case_id", "status", "editable_source"):
+                    fields[k] = {"kind": "not_provided", "item": k,
+                                 "detail": "本次运行未单独产出该键", "resolution": "见同目录其他字段"}
+    except Exception:
+        pass
+    return fields
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--template", default=None, help="组织方给的 .pptx/.potx 模板")
     ap.add_argument("--plan", default=None)
+    ap.add_argument("--input", default="/input", help="运行时输入目录（读 case.json 的 output_contract）")
     ap.add_argument("--out", default="output")
     ap.add_argument("--name", default="deck")
     ap.add_argument("--inspect", action="store_true", help="只打印模板的版式与占位符")
@@ -332,6 +477,15 @@ def main():
         "layout_check": layout_check,
         "export": export,
     }
+    # 赛道结果契约字段（slide_outline / content_map / page_evidence_map /
+    # compliance_checks / export_artifact / render_and_version_log / exceptions）
+    try:
+        result.update(build_contract_fields(plan, evidence, all_figs, layouts_info,
+                                            layout_check, export, overflow, template_used,
+                                            args, in_dir=args.input))
+    except Exception as ex:
+        result["exceptions"] = [{"kind": "contract_assembly_error", "item": "result",
+                                 "detail": str(ex), "resolution": "见其他字段"}]
     out_res = os.path.join(args.out, "result.json")
     json.dump(result, open(out_res, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 

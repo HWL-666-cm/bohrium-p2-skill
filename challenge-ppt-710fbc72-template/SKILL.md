@@ -35,7 +35,7 @@ python /skills/weekly-skill/scripts/build_from_template.py --template /input/<�
 
 ### 第 3 步：在模板上生成
 ```bash
-python /skills/weekly-skill/scripts/build_from_template.py --template /input/<模板>.pptx --plan /app/work/plan.json --out /app/output --name deck
+python /skills/weekly-skill/scripts/build_from_template.py --template /input/<模板>.pptx --plan /app/work/plan.json --input /input --out /app/output --name deck
 ```
 脚本做的事：加载模板 → 清掉模板自带示例页（**保留母版与版式**）→ 每页按指定版式新建 → 标题填标题占位符、要点填正文占位符、图表等比放入、备注写备注栏 → 保存 → **版式复检 + 导出复检** → 写 `result.json`。
 
@@ -46,6 +46,21 @@ python /skills/weekly-skill/scripts/build_from_template.py --template /input/<�
 - `layout_check`：逐页元素是否出界、文字是否可能溢出；
 - `export`：是否成功导出 PDF、渲染器、字体/图片问题（无渲染器时如实记录）；
 - `overflow_warnings`：可能溢出的页，**超了要减字数，不许压小字号硬塞**。
+
+### 第 5 步：结果契约字段（评审据此逐页复核，必须全产出）
+`result.json` 除上述外，还含赛道**结果契约**字段，不留 null：
+
+| 契约键 | 内容 |
+|-|-|
+| `slide_outline` | 逐页大纲：页号、主张、要点、版式、论文定位 |
+| `content_map` | 每页文字 → 论文定位（页内内容与源论文的对应）|
+| `page_evidence_map` | 页级证据：每页版式名+序号、填的占位符、图（含是否等比）、来源 |
+| `compliance_checks` | 逐项合规：模板继承/母版保留/图片等比/溢出/元素边界/导出渲染/中文字体，每项给 expected/actual/result，**失败的保留 fail、工具缺失记 unavailable，不代签** |
+| `export_artifact` | 可编辑源（pptx）+ 导出件（PDF）路径与是否渲染成功 |
+| `render_and_version_log` | 本次渲染记录：模板、页数、图数、是否导出、渲染器 |
+| `exceptions` | 异常与不确定项（缺模板、无渲染器、溢出风险），逐条 kind/item/detail/resolution |
+
+脚本还会读运行时 `/input/case.json` 的 `output_contract`，按其键名补齐（缺的给结构化条目，绝不留空占位）。
 
 ## 2. 硬规则（决定「结果正确性」）
 
