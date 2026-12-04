@@ -1,0 +1,51 @@
+{
+  "chart_type": "bar",
+  "series_count": 2,
+  "font_used": "Noto Sans SC",
+  "series": [
+    {
+      "id": "ctrl",
+      "label": "对照组",
+      "source_ref": "示例数据·对照组列",
+      "points": [
+        {
+          "x": "GeneA",
+          "y": 1.0,
+          "source_ref": "示例数据·第1行"
+        },
+        {
+          "x": "GeneB",
+          "y": 1.05,
+          "source_ref": "示例数据·第2行"
+        },
+        {
+          "x": "GeneC",
+          "y": 0.98,
+          "source_ref": "示例数据·第3行"
+        }
+      ]
+    },
+    {
+      "id": "treat",
+      "label": "处理组",
+      "source_ref": "示例数据·处理组列",
+      "points": [
+        {
+          "x": "GeneA",
+          "y": 2.35,
+          "source_ref": "示例数据·第1行"
+        },
+        {
+          "x": "GeneB",
+          "y": 1.82,
+          "source_ref": "示例数据·第2行"
+        },
+        {
+          "x": "GeneC",
+          "y": 1.45,
+          "source_ref": "示例数据·第3行"
+        }
+      ]
+    }
+  ]
+}

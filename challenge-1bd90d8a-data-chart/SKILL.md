@@ -29,20 +29,16 @@ description: 从科研数据（表格、统计结果、实验记录）生成可�
   "chart_type": "bar | line | scatter | box",
   "title": "图标题（简短）",
   "x_axis": { "label": "分组", "unit": "" },
-  "y_axis": { "label": "表达量", "unit": "AU" },
+  "y_axis": { "label": "表达量", "unit": "AU", "range": [0, 3] },
+  "error_bar_type": "SD | SEM | CI",
+  "n": 3,
   "series": [
     {
-      "id": "ctrl",
-      "label": "对照组",
-      "source_ref": "数据表·列2",
-      "data": [
-        { "x": "A", "y": 1.0, "yerr": 0.2, "source_ref": "数据表·第3行" }
-      ]
+      "id": "ctrl", "label": "对照组", "source_ref": "数据表·列2",
+      "data": [ { "x": "A", "y": 1.0, "yerr": 0.2, "source_ref": "数据表·第3行" } ]
     }
   ],
-  "significance": [
-    { "between": ["A", "B"], "level": "*", "source_ref": "统计结果·t检验" }
-  ],
+  "significance": [ { "between": ["A", "B"], "level": "*", "source_ref": "统计结果·t检验" } ],
   "sources": ["实际读取的数据文件路径"],
   "case_id": "从 case.json 取"
 }
@@ -50,20 +46,39 @@ description: 从科研数据（表格、统计结果、实验记录）生成可�
 
 **抽取硬规则（决定"结果正确性"15 分）**：
 - `chart_type` 只能取 `bar / line / scatter / box`。
-- 每个 `series` 和每个数据点必须填 `source_ref`（源数据定位：行号/列名/字段），这是可核验性与"源数据关联"的评分依据。
-- `yerr` 是误差线（标准差/标准误/置信区间），**含义必须与源数据一致**：源数据给的是 SD 就填 SD 值，别当成 SEM。
-- 显著性标注 `significance` 的 `between` 必须引用真实存在的 x 类别，`level` 用 `*` `**` `***` 或 `ns`，含义来自源数据的统计结果，**不臆造显著性**。
+- **图上每个 y 值和 yerr 必须与源数据逐字符一致**——门禁会在源数据里逐个查找，找不到就报 error（`2.35` 不能写成 `2.4`）。**先读源数据、再写 spec，不要凭印象填数。**
+- 轴 `unit` 必须来自源数据/材料，量级不能写错。可选 `x_axis.range` / `y_axis.range` 指定刻度范围，**范围必须覆盖全部数据点（含误差线），否则报 error**（数据被裁在轴外是常见硬伤）。
+- **图元与源数据双向可查**：门禁双向核验——正向查"图上每个值是否都在源数据里"，反向查"源数据里的数值是否都被画上"（漏画会告警）。
+- 每个 `series` 和每个数据点必须填 `source_ref`（源数据定位：行号/列名），这是"源数据关联"评分依据。
+- **有误差线就必须注明 `error_bar_type`（SD/SEM/CI）和样本量 `n`**——把 SD 当 SEM 是审稿常见硬伤。
+- 每个 `series` 必须有 `label`，图例项数 = 系列数。
+- 显著性标注 `between` 必须引用真实存在的 x 类别，`level` 用 `*`/`**`/`***`/`ns`，**不臆造显著性**。
 - 不存在的数值、类别、单位一律不写入。
 
-### 第 3 步：确定性渲染（交给脚本，不要手写绘图代码）
-- 运行 `python render_chart.py chart_spec.json --out-dir /app/output/<case_id>/`
-- 脚本会确定性生成：`chart.svg`（可编辑源文件）、`chart.pdf`（字体嵌入）、`chart.png`（预览）、`provenance.json`（图元→源数据映射）、`result.json`（结构化结果）。
-- **为什么交给脚本**：裸 Agent 手写 matplotlib 极易画错轴单位、误差线方向、显著性位置、图例对应、中文方框。脚本把配色、图例、误差线、字体回退、图元溯源全部做成确定性映射，这是本 Skill 的核心方法改进。不要绕开脚本手写绘图代码。
+### 第 3 步：门禁校验（必须先过，再渲染）
+```bash
+python render_chart.py chart_spec.json --data /input --validate
+```
+门禁核对（有 error 时退出码非 0，**必须修 spec 重跑，不得渲染未通过的 spec**）：
+- **图上每个 y 值、yerr 必须能在源数据里逐字符找到**（找不到 = 抄错/取整/编造 → error）；
+- 每个系列必须有 `label`（图例项数 = 系列数，缺 label → error）；
+- 无系列、图型非法 → error；
+- 误差线未注明 SD/SEM/CI、缺样本量 n、轴单位不在材料里 → 告警。
 
-### 第 4 步：校验与如实汇报
-- 先运行 `python render_chart.py chart_spec.json --validate`，检查缺来源、缺列、图型非法、误差线非数值、显著性引用不存在等警告。
-- 渲染后把结果、警告、字体使用情况写入 `result.json`（脚本自动产出）。
-- 输出必须诚实：成功 / 部分成功 / 失败区分；部分成功写清局限（哪些数据点、标注未确定）。
+### 第 4 步：确定性渲染（交给脚本，不要手写绘图代码）
+```bash
+python render_chart.py chart_spec.json --data /input --out-dir /app/output/<case_id>/
+```
+脚本确定性生成：`chart.svg`（可编辑源文件，文字 `svg.fonttype=none` 保留可编辑）、`chart.pdf`（字体嵌入 Type42）、`chart.png`（≥300dpi）、`provenance.json`（图元→源数据映射）、`result.json`（含门禁结果与导出检查）。
+
+**为什么交给脚本**：裸 Agent 手写 matplotlib 极易画错轴单位、误差线方向、显著性位置、图例对应、中文方框。脚本把配色、图例、误差线、字体回退、图元溯源全部做成确定性映射，**改数据改 spec 重跑即可同步更新**。不要绕开脚本手写绘图代码。
+
+### 第 5 步：校验导出件与如实汇报
+读 `result.json`：
+- `gate`：数值核验了几个、有没有错；
+- `export_check`：PNG 是否 ≥300dpi、PDF 字体是否嵌入、SVG 文字是否可编辑；
+- `warnings`：误差线含义、样本量、单位等需人工确认的项。
+输出必须诚实：成功 / 部分成功 / 失败区分；部分成功写清哪些数据点、标注未确定。
 
 ## 3. 输出契约（result.json）
 

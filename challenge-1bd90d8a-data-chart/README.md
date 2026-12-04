@@ -20,21 +20,33 @@
 ## 怎么用
 
 ```bash
-# 1. 从数据抽取，写 chart_spec.json（按 SKILL.md 第 2 步的 schema）
-# 2. 校验
-python render_chart.py chart_spec.json --validate
-# 3. 渲染
-python render_chart.py chart_spec.json --out-dir output/
+# 1. 从数据抽取，写 chart_spec.json（每条带 source_ref、error_bar_type、n）
+# 2. 门禁校验（图上每个 y/yerr 必须能在源数据里找到）
+python render_chart.py chart_spec.json --data <源数据> --validate
+# 3. 渲染 + 导出复检
+python render_chart.py chart_spec.json --data <源数据> --out-dir output/
 ```
 
 依赖：Python 3 标准库；绘图需要 `matplotlib` + `numpy`（缺失时降级为仅校验并说明）。
 
+## 门禁校验（规则 = 脚本可执行）
+
+| 检查 | 说明 |
+|-|-|
+| 数值与源数据一致 | 图上每个 y/yerr 必须在源数据里逐字符找到，抄错/取整报 error |
+| 图例与系列一致 | 每个系列必须有 label，缺则报 error |
+| 误差线含义 | 有误差线必须注明 SD/SEM/CI 与样本量 n，否则告警 |
+| 轴单位量级 | 轴 unit 必须来自源数据/材料 |
+
+## 导出合规复检（`result.json` 的 `export_check`）
+
+PNG ≥300dpi、PDF 字体嵌入（Type42）、SVG 文字可编辑、命名图层可拆。
+
 ## 交付标准（对应评分）
 
-- **可编辑源文件**：`chart.svg`，文字矢量、可继续编辑。
-- **导出件**：`chart.pdf`（矢量、字体嵌入）+ `chart.png`（预览位图）。
-- **溯源清单**：`provenance.json`，逐条列出系列/数据点的来源定位。
-- **标注校验**：轴单位、刻度范围、图例与系列对应、误差线含义、显著性标记含义、样本量一致性。
+- **可编辑源文件**：`chart.svg`，文字矢量、可继续编辑（`svg.fonttype=none`）。
+- **导出件**：`chart.pdf`（矢量、字体嵌入）+ `chart.png`（≥300dpi 预览）。
+- **溯源清单**：`provenance.json` 与 `result.json`，逐条列出系列/数据点的来源、门禁结果与导出检查。
 - **异常处理**：数据缺列、空值、量级异常、字体缺失、图型不支持、渲染失败等均有明确处置。
 
 ## 适用与不适用

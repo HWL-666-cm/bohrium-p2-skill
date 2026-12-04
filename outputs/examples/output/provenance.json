@@ -1,77 +1,51 @@
 {
-  "entity_count": 6,
-  "relation_count": 5,
-  "font_used_for_raster": "Noto Sans SC",
-  "entities": [
+  "chart_type": "bar",
+  "series_count": 2,
+  "font_used": "Noto Sans SC",
+  "series": [
     {
-      "id": "rtk",
-      "label": "受体酪氨酸激酶 RTK",
-      "source_ref": "示例材料·第1段"
+      "id": "ctrl",
+      "label": "对照组",
+      "source_ref": "示例数据·对照组列",
+      "points": [
+        {
+          "x": "GeneA",
+          "y": 1.0,
+          "source_ref": "示例数据·第1行"
+        },
+        {
+          "x": "GeneB",
+          "y": 1.05,
+          "source_ref": "示例数据·第2行"
+        },
+        {
+          "x": "GeneC",
+          "y": 0.98,
+          "source_ref": "示例数据·第3行"
+        }
+      ]
     },
     {
-      "id": "ras",
-      "label": "Ras",
-      "source_ref": "示例材料·第2段"
-    },
-    {
-      "id": "raf",
-      "label": "Raf",
-      "source_ref": "示例材料·第2段"
-    },
-    {
-      "id": "mek",
-      "label": "MEK",
-      "source_ref": "示例材料·第2段"
-    },
-    {
-      "id": "erk",
-      "label": "ERK",
-      "source_ref": "示例材料·第3段"
-    },
-    {
-      "id": "tf",
-      "label": "转录因子",
-      "source_ref": "示例材料·第3段"
+      "id": "treat",
+      "label": "处理组",
+      "source_ref": "示例数据·处理组列",
+      "points": [
+        {
+          "x": "GeneA",
+          "y": 2.35,
+          "source_ref": "示例数据·第1行"
+        },
+        {
+          "x": "GeneB",
+          "y": 1.82,
+          "source_ref": "示例数据·第2行"
+        },
+        {
+          "x": "GeneC",
+          "y": 1.45,
+          "source_ref": "示例数据·第3行"
+        }
+      ]
     }
-  ],
-  "relations": [
-    {
-      "id": "r1",
-      "from": "rtk",
-      "to": "ras",
-      "type": "activation",
-      "source_ref": "示例材料·第2段"
-    },
-    {
-      "id": "r2",
-      "from": "ras",
-      "to": "raf",
-      "type": "activation",
-      "source_ref": "示例材料·第2段"
-    },
-    {
-      "id": "r3",
-      "from": "raf",
-      "to": "mek",
-      "type": "phosphorylation",
-      "source_ref": "示例材料·第2段"
-    },
-    {
-      "id": "r4",
-      "from": "mek",
-      "to": "erk",
-      "type": "phosphorylation",
-      "source_ref": "示例材料·第3段"
-    },
-    {
-      "id": "r5",
-      "from": "erk",
-      "to": "tf",
-      "type": "activation",
-      "source_ref": "示例材料·第3段"
-    }
-  ],
-  "warnings": [
-    "关系 rtk->ras 的 quote 只出现起点实体的简称/片段，建议改用含全名的原句"
   ]
 }

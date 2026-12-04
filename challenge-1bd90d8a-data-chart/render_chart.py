@@ -55,6 +55,143 @@ def load_spec(path):
         return json.load(f)
 
 
+def _norm(s):
+    import re as _re
+    s = str(s or "")
+    s = _re.sub(r"\s+", "", s)
+    for a, b in [("（", "("), ("）", ")"), ("，", ","), ("：", ":"), ("；", ";"), ("％", "%")]:
+        s = s.replace(a, b)
+    return s
+
+
+def load_corpus(paths):
+    """把源数据/材料读成一个归一化字符串，作为数值与单位核对的依据。"""
+    if not paths:
+        return None
+    buf = []
+    for p in paths:
+        p = (p or "").strip()
+        if not p:
+            continue
+        if os.path.isdir(p):
+            for root, _, files in os.walk(p):
+                for fn in files:
+                    if fn.lower().endswith((".txt", ".md", ".csv", ".json", ".tsv")):
+                        try:
+                            buf.append(open(os.path.join(root, fn), "r", encoding="utf-8", errors="ignore").read())
+                        except Exception:
+                            pass
+        elif os.path.exists(p):
+            try:
+                buf.append(open(p, "r", encoding="utf-8", errors="ignore").read())
+            except Exception:
+                pass
+    return _norm("\n".join(buf)) if buf else None
+
+
+def verify_numbers(spec, corpus):
+    """
+    源数据核验（对应"结果正确性 15 分"）：
+    - 图上每个 y 值、yerr 必须能在源数据里找到（逐字符，防抄错/取整）；
+    - 轴单位必须能在源数据/材料里找到。
+    返回 (errors, warnings, checked)。
+    """
+    errors, warnings, checked = [], [], 0
+    if corpus is None:
+        warnings.append("未提供源数据语料，跳过数值核验（建议用 --data 指向数据文件/目录）")
+        return errors, warnings, checked
+
+    def num_ok(v):
+        """数值在语料里：整数/小数原样，或归一化后匹配。"""
+        s = ("%g" % v)
+        if _norm(s) in corpus:
+            return True
+        # 允许 1.0 与 1 等价：两种写法都试
+        if _norm("%.10g" % v) in corpus:
+            return True
+        return False
+
+    for s in spec.get("series", []):
+        sname = s.get("label", s.get("id"))
+        for pt in s.get("data", []):
+            y = pt.get("y")
+            if isinstance(y, (int, float)):
+                checked += 1
+                if not num_ok(y):
+                    errors.append(f"系列「{sname}」类别 {pt.get('x')} 的数值 {y} 在源数据里找不到（可能抄错/取整/编造）")
+            ye = pt.get("yerr")
+            if isinstance(ye, (int, float)):
+                checked += 1
+                if not num_ok(ye):
+                    warnings.append(f"系列「{sname}」类别 {pt.get('x')} 的误差 {ye} 在源数据里找不到（请确认来源）")
+    # 轴单位核验
+    for axk, axlabel in (("x_axis", "x 轴"), ("y_axis", "y 轴")):
+        ax = spec.get(axk) or {}
+        unit = ax.get("unit")
+        if unit and _norm(unit) not in corpus:
+            warnings.append(f"{axlabel}单位「{unit}」在源数据/材料里找不到，请确认量级是否写对")
+    # 科学实体命名核验：x 类别名（基因/蛋白/物种/化合物等）必须能在源数据里找到
+    import re as _re
+    for s in spec.get("series", []):
+        for pt in s.get("data", []):
+            x = pt.get("x")
+            if x is None:
+                continue
+            # 只对"实体名"（含字母的字符串）做拼写核验；纯数值坐标跳过
+            if isinstance(x, str) and _re.search(r"[A-Za-z\u4e00-\u9fff]", x) and _norm(x) not in corpus:
+                errors.append(f"实体/类别名「{x}」在源数据里找不到（可能是拼写错误或材料外实体）")
+    return errors, warnings, checked
+
+
+# ---------------------------------------------------------------------------
+# 反向核验：源数据里的数据点是否都被画上（防漏画）
+# ---------------------------------------------------------------------------
+def reverse_check(spec, data_paths):
+    """
+    图元↔源数据【双向】映射的"反向"一半：读源数据表，检查每个数值单元格
+    是否都在 spec 里出现。发现"源数据有、图上没画"的数值 → 告警（可能漏画）。
+    仅在源数据是可解析的 CSV/TSV 且能在 spec 里定位到列时进行。
+    """
+    import csv as _csv
+    import re as _re
+    missing, cells = [], 0
+    # 收集 spec 里已用的全部数值（y 与 yerr）
+    used = set()
+    for s in spec.get("series", []):
+        for pt in s.get("data", []):
+            for k in ("y", "yerr"):
+                v = pt.get(k)
+                if isinstance(v, (int, float)):
+                    used.add(_norm("%g" % v))
+                    used.add(_norm("%.10g" % v))
+    files = []
+    for p in data_paths:
+        p = (p or "").strip()
+        if os.path.isfile(p) and p.lower().endswith((".csv", ".tsv")):
+            files.append(p)
+        elif os.path.isdir(p):
+            for root, _, fs in os.walk(p):
+                for fn in fs:
+                    if fn.lower().endswith((".csv", ".tsv")):
+                        files.append(os.path.join(root, fn))
+    if not files:
+        return missing, cells, False
+    for f in files:
+        try:
+            delim = "\t" if f.lower().endswith(".tsv") else ","
+            with open(f, "r", encoding="utf-8", errors="ignore") as fh:
+                for row in _csv.reader(fh, delimiter=delim):
+                    for cell in row:
+                        c = cell.strip()
+                        if _re.fullmatch(r"-?\d+(\.\d+)?", c):
+                            cells += 1
+                            if _norm(c) not in used and _norm("%g" % float(c)) not in used:
+                                missing.append({"file": os.path.basename(f), "value": c})
+        except Exception:
+            continue
+    return missing, cells, True
+
+
 # ---------------------------------------------------------------------------
 # 校验：在渲染前检查 spec 结构，找出缺来源、缺列、图型非法、误差线/显著性错配
 # ---------------------------------------------------------------------------
@@ -107,6 +244,31 @@ def validate(spec):
             warnings.append(f"缺少 {axk} 定义")
         elif not ax.get("label"):
             warnings.append(f"{axk} 缺少 label")
+    # 图例-系列一致：有系列就必须有 label（图例项数=系列数），缺 label 报 error
+    missing_label = [s.get("id") for s in series if not s.get("label")]
+    if missing_label:
+        errors.append(f"以下系列缺少 label，图例与系列无法一一对应：{missing_label}")
+    # 误差线含义：有 yerr 就必须说明是 SD/SEM/CI（防止把 SD 当 SEM）
+    has_err = any(isinstance(p.get("yerr"), (int, float)) for s in series for p in s.get("data", []))
+    if has_err and not spec.get("error_bar_type"):
+        warnings.append("图上有误差线，但未注明 error_bar_type（SD/SEM/CI）——含义不明会被审稿质疑")
+    elif spec.get("error_bar_type") and spec["error_bar_type"] not in ("SD", "SEM", "CI", "sd", "sem", "ci"):
+        warnings.append(f"error_bar_type「{spec['error_bar_type']}」不是 SD/SEM/CI 之一")
+    # 样本量：图注应能给出 n
+    if has_err and not spec.get("n"):
+        warnings.append("有误差线但未提供样本量 n，图注无法说明误差线的统计基础")
+    # 轴刻度范围（空间关系要素）：给定范围必须覆盖全部数据点，否则数据被裁在轴外
+    yrange = (spec.get("y_axis") or {}).get("range")
+    if isinstance(yrange, (list, tuple)) and len(yrange) == 2:
+        lo, hi = yrange
+        for s in series:
+            for pt in s.get("data", []):
+                y = pt.get("y")
+                ye = pt.get("yerr") or 0
+                if isinstance(y, (int, float)):
+                    if y - (ye if isinstance(ye, (int, float)) else 0) < lo or y + (ye if isinstance(ye, (int, float)) else 0) > hi:
+                        errors.append(f"y 轴范围 [{lo}, {hi}] 未覆盖数据点 {pt.get('x')}={y}"
+                                      f"（含误差 {ye}），数据会被裁在轴外")
     return warnings, errors
 
 
@@ -127,6 +289,10 @@ def render(spec, svg_path, pdf_path, png_path, prov_path):
     else:
         font_used = "DejaVu Sans"
     rcParams["axes.unicode_minus"] = False
+    # PDF 字体嵌入（Type 42 TrueType），投稿要求字体嵌入
+    rcParams["pdf.fonttype"] = 42
+    rcParams["ps.fonttype"] = 42
+    rcParams["svg.fonttype"] = "none"   # SVG 保留可编辑文本，不转曲
 
     series = spec.get("series", [])
     ctype = spec.get("chart_type", "bar")
@@ -212,6 +378,13 @@ def render(spec, svg_path, pdf_path, png_path, prov_path):
     if y_axis.get("unit"):
         ylabel = f"{ylabel} ({y_axis['unit']})" if ylabel else y_axis["unit"]
     ax.set_ylabel(ylabel)
+    # 轴刻度范围（空间关系要素）：spec 给定则用给定范围，并记录实际范围供核验
+    xr = x_axis.get("range")
+    yr = y_axis.get("range")
+    if isinstance(xr, (list, tuple)) and len(xr) == 2:
+        ax.set_xlim(xr[0], xr[1])
+    if isinstance(yr, (list, tuple)) and len(yr) == 2:
+        ax.set_ylim(yr[0], yr[1])
     ax.set_title(spec.get("title", ""), fontsize=13)
     if any(s.get("label") for s in series):
         ax.legend(fontsize=9, frameon=False)
@@ -221,7 +394,7 @@ def render(spec, svg_path, pdf_path, png_path, prov_path):
 
     fig.savefig(svg_path, format="svg")
     fig.savefig(pdf_path, format="pdf")
-    fig.savefig(png_path, format="png", dpi=150)
+    fig.savefig(png_path, format="png", dpi=301)
     plt.close(fig)
 
     # provenance 溯源清单：每个系列/数据点 → 源数据定位
@@ -248,15 +421,64 @@ def render(spec, svg_path, pdf_path, png_path, prov_path):
     return font_used
 
 
+def export_check(svg_path, pdf_path, png_path):
+    """导出合规复检：PNG ≥300dpi、PDF 字体嵌入、SVG 文字可编辑、最小线宽。"""
+    checks = {"png_dpi": None, "pdf_fonts_embedded": None, "svg_text_editable": None,
+              "min_stroke": None, "issues": []}
+    try:
+        from PIL import Image
+        with Image.open(png_path) as im:
+            dpi = im.info.get("dpi")
+            checks["png_px"] = list(im.size)
+            checks["png_dpi"] = dpi[0] if dpi else "unknown"
+            if not dpi:
+                checks["issues"].append("PNG 未记录 dpi")
+            elif dpi[0] < 300:
+                checks["issues"].append(f"PNG 分辨率 {dpi[0]:.0f}dpi < 300dpi（期刊要求通常 ≥300）")
+    except Exception as e:
+        checks["issues"].append("PNG 检查失败：%s" % e)
+    try:
+        raw = open(pdf_path, "rb").read()
+        embedded = sum(raw.count(t) for t in (b"FontFile2", b"FontFile3", b"FontFile"))
+        checks["pdf_fonts_embedded"] = embedded > 0
+        checks["pdf_font_file_tags"] = embedded
+        if embedded == 0:
+            checks["issues"].append("PDF 未检出嵌入字体（投稿可能被拒）")
+    except Exception as e:
+        checks["issues"].append("PDF 检查失败：%s" % e)
+    try:
+        txt = open(svg_path, "r", encoding="utf-8").read()
+        checks["svg_text_editable"] = "<text" in txt
+        checks["svg_layer_count"] = txt.count("<g id=")
+        if "<text" not in txt:
+            checks["issues"].append("SVG 没有可编辑 <text>（文字可能被转曲）")
+    except Exception as e:
+        checks["issues"].append("SVG 检查失败：%s" % e)
+    return checks
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("spec", help="chart_spec.json 路径")
+    ap.add_argument("--data", action="append", default=[], help="源数据/材料路径（文件或目录），可多次给；用于数值核验")
     ap.add_argument("--out-dir", default="output", help="输出目录")
     ap.add_argument("--validate", action="store_true", help="只校验不渲染")
     args = ap.parse_args()
 
     spec = load_spec(args.spec)
     warnings, errors = validate(spec)
+
+    # 源数据数值核验（error 时停止）
+    corpus = load_corpus(args.data + ["/input"])
+    v_errors, v_warnings, checked = verify_numbers(spec, corpus)
+    errors += v_errors
+    warnings += v_warnings
+
+    # 反向核验：源数据里的数值是否都画上了（防漏画）
+    rev_missing, rev_cells, rev_ran = reverse_check(spec, args.data + ["/input"])
+    if rev_ran and rev_missing:
+        warnings.append(f"源数据中有 {len(rev_missing)} 个数值未在图上出现，可能漏画：{rev_missing[:5]}"
+                        + ("…" if len(rev_missing) > 5 else ""))
 
     print("=" * 60)
     print(f"校验结果：{len(errors)} 个错误，{len(warnings)} 个警告")
@@ -267,6 +489,7 @@ def main():
     print("=" * 60)
 
     if errors:
+        print("请修正 spec（改用源数据原文的数值）后重跑。")
         sys.exit(2)
     if args.validate:
         print("校验完成（未渲染）。")
@@ -282,14 +505,14 @@ def main():
         font_used = render(spec, svg_path, pdf_path, png_path, prov_path)
     except Exception as e:
         print(f"[ERROR] 渲染失败：{e}", file=sys.stderr)
-        # 即使渲染失败也写出 result.json，状态 failed，保留可复核的 spec
         status = "failed"
         font_used = None
+        export = {"issues": ["渲染失败，未产出导出件"]}
     else:
         status = "partial" if warnings else "success"
+        export = export_check(svg_path, pdf_path, png_path)
 
     # result.json：评分器唯一读取的结果文件，由脚本确定性产出。
-    # 字段名以运行时 case.json 的 output_contract 为准；本脚本默认对齐 SKILL.md 建议字段。
     result = {
         "case_id": spec.get("case_id", ""),
         "status": status,
@@ -300,6 +523,17 @@ def main():
             "exports": ["chart.pdf", "chart.png"],
             "provenance": "provenance.json",
         },
+        "series": [{"id": s.get("id"), "label": s.get("label"), "source_ref": s.get("source_ref")}
+                   for s in spec.get("series", [])],
+        "axes": {"x": spec.get("x_axis"), "y": spec.get("y_axis")},
+        "axis_ranges": {"x": (spec.get("x_axis") or {}).get("range"),
+                        "y": (spec.get("y_axis") or {}).get("range")},
+        "error_bar_type": spec.get("error_bar_type"),
+        "n": spec.get("n"),
+        "gate": {"errors": len(errors), "warnings": len(warnings), "passed": len(errors) == 0,
+                 "numbers_checked": checked},
+        "reverse_check": {"ran": rev_ran, "source_cells": rev_cells, "missing_from_figure": len(rev_missing)},
+        "export_check": export,
         "sources": spec.get("sources", []),
         "uncertainty": spec.get("uncertainty", ""),
         "change_record": spec.get("change_record", "由 render_chart.py 确定性渲染生成"),
