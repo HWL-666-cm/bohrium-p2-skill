@@ -23,22 +23,29 @@ python /skills/weekly-skill/scripts/build_from_template.py --template /input/<�
   "title": "<汇报标题>",
   "slides": [
     { "layout": "<第1步查到的版式名>", "title": "<页主张>",
-      "points": ["要点1", "要点2"], "notes": "<讲解备注>", "source": "<论文第3章/图2>" }
+      "points": ["要点1", "要点2"], "notes": "<讲解备注>", "source": "<论文第3章/图2>",
+      "figures": [ { "ref": "图2", "path": "/input/fig2.png", "caption": "准确率对比", "source": "论文图2" } ] }
   ]
 }
 ```
 - `layout` 填第 1 步查到的**真实版式名**（标题页用标题版式，内容页用标题+内容版式）；
 - 每页一个主张，标题 ≤40 字，要点 ≤7 条、合计 ≤320 字（脚本会查溢出）；
+- `figures` 的 `path` 指向材料里的图/表图片，脚本会**按容器等比缩放插入（绝不拉伸变形）**；有图就必须给，题面把"图表引用/图表适配"列为评分要素；
 - `source` 写清这页内容在论文里的位置，供复核。
 
 ### 第 3 步：在模板上生成
 ```bash
 python /skills/weekly-skill/scripts/build_from_template.py --template /input/<模板>.pptx --plan /app/work/plan.json --out /app/output --name deck
 ```
-脚本做的事：加载模板 → 清掉模板自带示例页（**保留母版与版式**）→ 每页按指定版式新建 → 标题填标题占位符、要点填正文占位符、备注写备注栏 → 保存 → 写 `result.json`。
+脚本做的事：加载模板 → 清掉模板自带示例页（**保留母版与版式**）→ 每页按指定版式新建 → 标题填标题占位符、要点填正文占位符、图表等比放入、备注写备注栏 → 保存 → **版式复检 + 导出复检** → 写 `result.json`。
 
-### 第 4 步：检查继承证据与溢出
-读 `result.json` 的 `template_evidence`：每页用了哪个版式（名字+序号）、填了哪些占位符（role/名字/idx）。这就是"母版版式真实继承"的可查证据。`overflow_warnings` 列出可能溢出的页，超了要**减少字数**，不许靠压小字号硬塞。
+### 第 4 步：检查继承证据、版式与导出
+读 `result.json`：
+- `template_evidence`：每页用了哪个版式（名字+序号）、填了哪些占位符（role/名字/idx）——"母版版式真实继承"的可查证据；
+- `figure_placement`：每张图的原始像素、放置尺寸、`aspect_preserved`（是否等比、有没有被拉伸）；
+- `layout_check`：逐页元素是否出界、文字是否可能溢出；
+- `export`：是否成功导出 PDF、渲染器、字体/图片问题（无渲染器时如实记录）；
+- `overflow_warnings`：可能溢出的页，**超了要减字数，不许压小字号硬塞**。
 
 ## 2. 硬规则（决定「结果正确性」）
 

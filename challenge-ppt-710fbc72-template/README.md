@@ -18,12 +18,14 @@ python scripts/build_from_template.py --template 模板.pptx --plan plan.json --
 
 依赖：Python 3 + python-pptx。
 
-## 做得对的关键
+## 做得对的关键（对应题面六要素）
 
 - **真套模板**：加载模板、清示例页但保留母版/版式，每页按指定版式新建。
 - **继承可查**：`result.json` 的 `template_evidence` 记录每页版式名+序号+填充的占位符。
-- **溢出靠减字数**，不靠压小字号；超了列入 `overflow_warnings`。
-- **每页带论文定位**（`source`）。
+- **图表引用**：`figures` 按容器**等比缩放插入，绝不拉伸**；`figure_placement` 记录原始像素/放置尺寸/`aspect_preserved`。
+- **版式复检**：`layout_check` 逐页查元素出界与文字溢出。
+- **导出渲染**：用 LibreOffice 导出 PDF 并记录字体/图片问题；无渲染器时如实记录。
+- **每页带论文定位**（`source`）；溢出靠减字数，不靠压小字号。
 
 ## 文件结构
 
