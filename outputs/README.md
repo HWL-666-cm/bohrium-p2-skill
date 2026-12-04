@@ -10,10 +10,10 @@
 
 ```bash
 # 生成模式（从论文/提纲）
-python scripts/build_deck.py --plan deck_plan.json --out output/ --name talk
+python scripts/build_deck.py --plan deck_plan.json --corpus /input --out output/ --name talk
 
 # 编辑模式（改已有稿，另存不覆盖）
-python scripts/build_deck.py --plan deck_plan.json --source 原稿.pptx --out output/ --name talk_v2
+python scripts/build_deck.py --plan deck_plan.json --source 原稿.pptx --corpus /input --out output/ --name talk_v2
 ```
 
 依赖：Python 3 + python-pptx。
@@ -21,6 +21,7 @@ python scripts/build_deck.py --plan deck_plan.json --source 原稿.pptx --out ou
 ## 做得对的关键（对应题面六要素）
 
 - **能生成也能编辑**：一个脚本两种模式，编辑保留母版、另存不覆盖。
+- **数字/证据核验**：页面每个数字必须能在材料原文找到（防抄错/取整），quote 必须逐字子串；不过线不生成。
 - **图表插入**：`figures[].path` 的图**等比缩放插入，绝不拉伸**；`figure_placement` 记录原始像素/放置尺寸/是否等比。
 - **内容编辑**：`rewrite` 支持换受众/换语言/压缩/扩写，改写记录见 `rewrites`。
 - **版式复检**：`layout_check` 逐页查元素出界与文字溢出。

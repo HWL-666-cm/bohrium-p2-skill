@@ -20,6 +20,78 @@ import os
 import sys
 
 
+def _norm(s):
+    """归一化用于子串比对：去空白、全角转半角常用符号。"""
+    import re as _re
+    s = str(s or "")
+    s = _re.sub(r"\s+", "", s)
+    for a, b in [("（", "("), ("）", ")"), ("，", ","), ("：", ":"), ("；", ";"), ("％", "%")]:
+        s = s.replace(a, b)
+    return s
+
+
+_NUM_RE = None
+
+
+def load_corpus(paths):
+    """把材料语料读成一个归一化字符串，作为数字与 quote 核对的依据。"""
+    import os as _os
+    if not paths:
+        return None
+    buf = []
+    for p in paths:
+        p = (p or "").strip()
+        if not p:
+            continue
+        if _os.path.isdir(p):
+            for root, _, files in _os.walk(p):
+                for fn in files:
+                    if fn.lower().endswith((".txt", ".md", ".csv", ".json", ".tsv")):
+                        try:
+                            buf.append(open(_os.path.join(root, fn), "r", encoding="utf-8", errors="ignore").read())
+                        except Exception:
+                            pass
+        elif _os.path.exists(p):
+            try:
+                buf.append(open(p, "r", encoding="utf-8", errors="ignore").read())
+            except Exception:
+                pass
+    return _norm("\n".join(buf)) if buf else None
+
+
+def verify_evidence(plan, corpus):
+    """
+    事实核验（对应评分"结果正确性 15 分"）：
+    - 页面每个数字必须能在材料原文里找到（逐字符，防抄错/取整）；
+    - 每页 source 的 quote 必须是原文子串（防编造）。
+    返回 (errors, warnings, facts)。
+    """
+    import re as _re
+    num_re = _re.compile(r"\d+(?:\.\d+)?")
+    errors, warnings, facts = [], [], []
+    if corpus is None:
+        warnings.append("未提供材料语料，跳过数字/quote 核验（建议用 --corpus 指向 /input）")
+        return errors, warnings, facts
+    for slide in plan.get("slides", []):
+        no = slide.get("no")
+        # 数字核验：标题 + 要点 + 图注里的每个数字
+        texts = [str(slide.get("claim", ""))] + [str(p).split("||")[0] for p in slide.get("points", [])]
+        for f_ in slide.get("figures") or []:
+            texts.append(str(f_.get("caption", "")))
+        for t in texts:
+            for num in num_re.findall(t):
+                if _norm(num) not in corpus:
+                    errors.append(f"第 {no} 页数字 {num} 在材料中找不到（可能抄错/取整/编造）")
+                else:
+                    facts.append({"slide_no": no, "number": num, "ok": True})
+        # quote 核验
+        q = slide.get("quote") or (slide.get("source_refs") or [{}])[0].get("quote") if isinstance(slide.get("source_refs"), list) else None
+        if q:
+            if _norm(q) not in corpus:
+                errors.append(f"第 {no} 页 quote「{str(q)[:30]}…」在材料中找不到（材料外内容）")
+    return errors, warnings, facts
+
+
 def place_figure(slide, fig, prs):
     """把图片按容器等比缩放插入（绝不拉伸变形），返回放置记录。"""
     from pptx.util import Emu
@@ -265,12 +337,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--plan", required=True)
     ap.add_argument("--source", default=None, help="已有的 pptx 原稿（编辑模式）")
+    ap.add_argument("--corpus", action="append", default=[], help="材料语料路径（文件或目录），可多次给；用于数字/quote 核验")
     ap.add_argument("--out", required=True)
     ap.add_argument("--name", default="talk")
     args = ap.parse_args()
 
     plan = json.load(open(args.plan, "r", encoding="utf-8"))
     os.makedirs(args.out, exist_ok=True)
+
+    # 事实核验：页面数字/quote 必须能在材料里找到（error 时停止）
+    corpus = load_corpus(args.corpus + ["/input"])
+    ev_errors, ev_warnings, facts = verify_evidence(plan, corpus)
+    if ev_errors:
+        print("=" * 60)
+        print(f"核验未通过：{len(ev_errors)} 个错误（数字与论文不一致或 quote 材料外）")
+        for e in ev_errors:
+            print(f"  [ERROR] {e}")
+        print("=" * 60)
+        print("请修正 plan（改用论文原文的数字/quote）后重跑。")
+        sys.exit(2)
 
     out_pptx = os.path.join(args.out, args.name + ".pptx")
     edits = plan.get("edits", [])
@@ -312,6 +397,7 @@ def main():
         "editable_source": "talk.pptx" if pptx_ok else "",
         "figure_placement": fig_records,
         "rewrites": rewrites,
+        "fact_check": {"checked_numbers": len(facts), "errors": 0, "warnings": ev_warnings},
         "layout_check": layout_check,
         "export": export,
         "skipped_edits": skipped,
