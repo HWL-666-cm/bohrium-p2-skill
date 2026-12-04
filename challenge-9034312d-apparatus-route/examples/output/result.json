@@ -111,9 +111,9 @@
     "issues": [],
     "png_px": [
       1900,
-      2750
+      2920
     ],
-    "pdf_font_file_tags": 2,
+    "pdf_font_file_tags": 4,
     "svg_layers": [
       "background",
       "panel-label",
@@ -121,9 +121,9 @@
       "nodes",
       "node-s1",
       "node-s2",
-      "node-s5",
       "node-s4",
       "node-s3",
+      "node-s5",
       "labels",
       "legend"
     ]

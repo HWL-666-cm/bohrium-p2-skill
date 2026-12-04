@@ -284,7 +284,7 @@ def measure_export(spec, out_svg, out_pdf, out_png):
         for ci, nid in enumerate(layer):
             pos[nid] = (col_x + (max_w - n) * col_w / 2 + ci * col_w + 60, 80 + li * row_h + 40)
     W = col_x + max_w * col_w + 80
-    H = len(layers) * row_h + 100
+    H = len(layers) * row_h + 100 + 34  # 与 render_svg 保持一致，底部留 34px 给图例
 
     dpi = 300
     fig, ax = plt.subplots(figsize=(W / 60, H / 60), dpi=dpi)
@@ -310,6 +310,27 @@ def measure_export(spec, out_svg, out_pdf, out_png):
         x1, y1 = pos[f]; x2, y2 = pos[t]
         ax.add_line(Line2D([x1, x2-15], [y1, y2], color="#4A5A6A", lw=1.4, ls=":" if st["dash"] else "-"))
         ax.annotate("", xy=(x2-15, y2), xytext=(x1, y1), arrowprops=dict(arrowstyle="-|>", color="#4A5A6A", lw=1.4))
+    # 图例（与 SVG 一致：节点类别 + 边类型）
+    kinds = {}
+    for n in nodes:
+        k = n.get("kind", "default")
+        kinds[k] = kinds.get(k, 0) + 1
+    etypes = {}
+    for e in edges:
+        t = e.get("type", "unknown")
+        etypes[t] = etypes.get(t, 0) + 1
+    lx, ly = 20, H - 16
+    for k in sorted(kinds):
+        col = TYPE_COLORS.get(k, TYPE_COLORS["default"])
+        ax.add_patch(FancyBboxPatch((lx, ly-11), 20, 13, boxstyle="round,pad=0,rounding_size=2",
+                                    facecolor=col["fill"], edgecolor=col["stroke"], linewidth=1.2))
+        ax.text(lx+25, ly-4, f"{k}×{kinds[k]}", fontsize=7.5, color="#33414D", va="center")
+        lx += 110
+    for t in sorted(etypes):
+        st = FLOW_STYLE.get(t, FLOW_STYLE["unknown"])
+        ax.add_line(Line2D([lx, lx+22], [ly-5, ly-5], color="#4A5A6A", lw=1.4, ls=":" if st["dash"] else "-"))
+        ax.text(lx+27, ly-4, f"{t}×{etypes[t]}", fontsize=7.5, color="#33414D", va="center")
+        lx += 110
     fig.tight_layout()
     fig.savefig(out_pdf, format="pdf")
     fig.savefig(out_png, format="png", dpi=dpi)
