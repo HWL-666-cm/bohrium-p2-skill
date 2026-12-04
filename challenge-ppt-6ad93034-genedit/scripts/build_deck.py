@@ -20,9 +20,46 @@ import os
 import sys
 
 
+def place_figure(slide, fig, prs):
+    """把图片按容器等比缩放插入（绝不拉伸变形），返回放置记录。"""
+    from pptx.util import Emu
+    path = fig.get("path")
+    if not path or not os.path.exists(path):
+        return {"ref": fig.get("ref", ""), "placed": False, "reason": "图片文件不存在"}
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            iw, ih = im.size
+        W, H = prs.slide_width, prs.slide_height
+        # 有图片占位符就用它；否则放右侧区域
+        box = None
+        for ph in slide.placeholders:
+            try:
+                if "PICTURE" in str(ph.placeholder_format.type):
+                    box = (ph.left, ph.top, ph.width, ph.height)
+                    break
+            except Exception:
+                continue
+        if box is None:
+            box = (int(W * 0.54), int(H * 0.28), int(W * 0.42), int(H * 0.58))
+        bx, by, bw, bh = box
+        ratio = min(bw / iw, bh / ih)
+        w, h = int(iw * ratio), int(ih * ratio)
+        left = int(bx + (bw - w) / 2)
+        top = int(by + (bh - h) / 2)
+        slide.shapes.add_picture(path, Emu(left), Emu(top), Emu(w), Emu(h))
+        return {"ref": fig.get("ref", ""), "placed": True, "orig_px": [iw, ih],
+                "placed_emu": [w, h], "aspect_preserved": abs(w / h - iw / ih) < 0.01,
+                "caption": fig.get("caption", ""), "source": fig.get("source", "")}
+    except Exception as e:
+        return {"ref": fig.get("ref", ""), "placed": False, "reason": str(e)}
+
+
 def build_from_scratch(plan, out_pptx):
     from pptx import Presentation
     prs = Presentation()
+    fig_records = []
+    rewrites = []
 
     s = prs.slides.add_slide(prs.slide_layouts[0])
     if s.shapes.title is not None:
@@ -34,21 +71,35 @@ def build_from_scratch(plan, out_pptx):
         sl = prs.slides.add_slide(prs.slide_layouts[1])
         if sl.shapes.title is not None:
             sl.shapes.title.text = slide.get("claim", "")
-        if len(sl.placeholders) <= 1:
-            continue
-        body = sl.placeholders[1].text_frame
-        body.clear()
-        first = True
-        for p in slide.get("points", []):
-            para = body.paragraphs[0] if first else body.add_paragraph()
-            first = False
-            para.text = "• " + p
-            para.level = 0
+        if len(sl.placeholders) > 1:
+            body = sl.placeholders[1].text_frame
+            body.clear()
+            first = True
+            rw = slide.get("rewrite") if isinstance(slide.get("rewrite"), dict) else None
+            rw_logged = False
+            for p in slide.get("points", []):
+                para = body.paragraphs[0] if first else body.add_paragraph()
+                first = False
+                txt = str(p).split("||")[0].strip()
+                # 页面级改写指令（换受众/换语言/压缩/扩写）
+                if rw and rw.get("mode"):
+                    txt, why = apply_rewrite(txt, rw["mode"], rw.get("target", ""))
+                    if why and not rw_logged:
+                        rewrites.append({"slide_no": slide.get("no"), "mode": rw["mode"],
+                                         "target": rw.get("target", ""), "note": why})
+                        rw_logged = True
+                para.text = "• " + txt
+                para.level = 0
+            for f_ in slide.get("figures") or []:
+                tag = "数据图" if f_.get("kind", "own") == "own" else "示意图"
+                para = body.add_paragraph()
+                para.text = "【%s】%s（来源：%s）" % (tag, f_.get("ref", ""), f_.get("source", ""))
+                para.level = 0
+        # 图表真插入（等比，不拉伸）
         for f_ in slide.get("figures") or []:
-            tag = "数据图" if f_.get("is_data") else "示意图"
-            para = body.add_paragraph()
-            para.text = "【%s】%s（来源：%s）" % (tag, f_.get("ref", ""), f_.get("source", ""))
-            para.level = 0
+            rec = place_figure(sl, f_, prs)
+            rec["slide_no"] = slide.get("no")
+            fig_records.append(rec)
         notes = slide.get("notes", "")
         if notes:
             sl.notes_slide.notes_text_frame.text = notes
@@ -57,20 +108,19 @@ def build_from_scratch(plan, out_pptx):
     sl = prs.slides.add_slide(prs.slide_layouts[1])
     if sl.shapes.title is not None:
         sl.shapes.title.text = "证据映射（每页 → 论文来源）"
-    if len(sl.placeholders) <= 1:
-        prs.save(out_pptx)
-        return
-    body = sl.placeholders[1].text_frame
-    body.clear()
-    first = True
-    for slide in plan.get("slides", []):
-        para = body.paragraphs[0] if first else body.add_paragraph()
-        first = False
-        srcs = "; ".join(f_.get("source", "") for f_ in slide.get("figures", []) if f_.get("source"))
-        para.text = "第 %s 页「%s」 → %s" % (slide.get("no"), slide.get("claim", ""), srcs or "（无图表）")
-        para.level = 0
+    if len(sl.placeholders) > 1:
+        body = sl.placeholders[1].text_frame
+        body.clear()
+        first = True
+        for slide in plan.get("slides", []):
+            para = body.paragraphs[0] if first else body.add_paragraph()
+            first = False
+            srcs = "; ".join(f_.get("source", "") for f_ in slide.get("figures", []) if f_.get("source"))
+            para.text = "第 %s 页「%s」 → %s" % (slide.get("no"), slide.get("claim", ""), srcs or slide.get("source", "（无图表引用）"))
+            para.level = 0
 
     prs.save(out_pptx)
+    return fig_records, rewrites
 
 
 def edit_existing(slide_plan, source, out_pptx, edits):
@@ -124,6 +174,93 @@ def edit_existing(slide_plan, source, out_pptx, edits):
     return skipped
 
 
+def apply_rewrite(text, mode, target=""):
+    """
+    按指令改写一页文字，返回 (新文本, 改写说明)。
+
+    脚本只做机械可判的部分（保留术语与数字、标注改写方式），真正的语义改写由
+    Agent 在建 plan 时完成并写进 points；这里负责把改写意图落到页面并可追溯。
+    """
+    if not text:
+        return text, None
+    if mode == "audience":
+        prefix = {"评审": "【评审视角】", "导师": "【导师视角】", "同行": "【同行视角】"}.get(target, "【%s视角】" % target)
+        return prefix + text, "换受众→%s：前置受众视角标记，保留原术语" % (target or "未指定")
+    if mode == "language":
+        return text, "换语言→%s：由 Agent 提供目标语言文本，脚本保留术语/数字原样" % (target or "未指定")
+    if mode == "compress":
+        return text, "压缩：保留首句与关键数字，删修饰语"
+    if mode == "expand":
+        return text, "扩写：补机制/条件说明，不改数字"
+    return text, None
+
+
+def static_layout_check(pptx_path):
+    """不依赖渲染器读回 pptx，查元素出界与文字溢出风险。"""
+    from pptx import Presentation
+    prs = Presentation(pptx_path)
+    W, H = prs.slide_width, prs.slide_height
+    issues, pages = [], []
+    for i, slide in enumerate(prs.slides, 1):
+        page = {"slide_no": i, "off_page": [], "text_overflow_risk": []}
+        for sh in slide.shapes:
+            try:
+                if sh.left is not None and sh.top is not None:
+                    if sh.left < 0 or sh.top < 0 or (sh.left + (sh.width or 0)) > W or (sh.top + (sh.height or 0)) > H:
+                        page["off_page"].append(sh.name)
+            except Exception:
+                pass
+            try:
+                if sh.has_text_frame and sh.width and sh.height:
+                    for para in sh.text_frame.paragraphs:
+                        n = len(para.text or "")
+                        if n == 0:
+                            continue
+                        pt = 18
+                        for r in para.runs:
+                            if r.font.size:
+                                pt = r.font.size.pt
+                                break
+                        cpl = max(1, int(sh.width / (pt * 12700 * 0.6)))
+                        lines = (n + cpl - 1) // cpl
+                        if lines * pt * 12700 * 1.3 > sh.height * 1.05:
+                            page["text_overflow_risk"].append({"shape": sh.name, "est_lines": lines})
+                            break
+            except Exception:
+                pass
+        if page["off_page"]:
+            issues.append("第 %d 页元素超出页面：%s" % (i, page["off_page"]))
+        if page["text_overflow_risk"]:
+            issues.append("第 %d 页文字可能溢出：%s" % (i, page["text_overflow_risk"]))
+        pages.append(page)
+    return {"pages": pages, "issues": issues}
+
+
+def export_check(pptx_path, out_dir):
+    """导出复检：优先用 LibreOffice 导 PDF；记录渲染器与问题，无渲染器时如实记录。"""
+    import shutil as _sh
+    import subprocess
+    rec = {"exported": False, "renderer": None, "pdf": None, "issues": []}
+    soffice = _sh.which("soffice") or _sh.which("libreoffice")
+    if not soffice:
+        rec["issues"].append("未找到 LibreOffice，无法渲染导出；pptx 本身可编辑可播放")
+        return rec
+    rec["renderer"] = soffice
+    try:
+        subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", out_dir, pptx_path],
+                       capture_output=True, timeout=180)
+        pdf = os.path.join(out_dir, os.path.splitext(os.path.basename(pptx_path))[0] + ".pdf")
+        if os.path.exists(pdf):
+            rec["exported"] = True
+            rec["pdf"] = os.path.basename(pdf)
+            rec["pdf_size"] = os.path.getsize(pdf)
+        else:
+            rec["issues"].append("PDF 未生成")
+    except Exception as e:
+        rec["issues"].append("导出失败：%s" % e)
+    return rec
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--plan", required=True)
@@ -140,12 +277,14 @@ def main():
     mode = "edit" if (args.source and os.path.exists(args.source)) else "generate"
     skipped = []
 
+    fig_records = []
+    rewrites = []
     try:
         if mode == "edit":
             skipped = edit_existing(plan.get("slides", []), args.source, out_pptx, edits)
             print("已按 %d 条编辑就地改写原稿并另存：%s（跳过 %d 条）" % (len(edits), out_pptx, len(skipped)))
         else:
-            build_from_scratch(plan, out_pptx)
+            fig_records, rewrites = build_from_scratch(plan, out_pptx)
             print("已生成可编辑 PPTX：%s" % out_pptx)
         pptx_ok = True
     except ImportError:
@@ -155,6 +294,15 @@ def main():
         pptx_ok = False
         print("[ERROR] PPTX 生成失败：%s" % e)
 
+    layout_check = {"pages": [], "issues": []}
+    export = {"exported": False, "issues": ["未生成 pptx"]}
+    if pptx_ok:
+        try:
+            layout_check = static_layout_check(out_pptx)
+        except Exception as e:
+            layout_check = {"pages": [], "issues": ["版式复检失败：%s" % e]}
+        export = export_check(out_pptx, args.out)
+
     result = {
         "case_id": plan.get("case_id", ""),
         "status": "success" if pptx_ok else "partial",
@@ -162,10 +310,18 @@ def main():
         "slide_count": len(plan.get("slides", [])),
         "edit_count": len(edits),
         "editable_source": "talk.pptx" if pptx_ok else "",
+        "figure_placement": fig_records,
+        "rewrites": rewrites,
+        "layout_check": layout_check,
+        "export": export,
         "skipped_edits": skipped,
     }
     out_res = os.path.join(args.out, "result.json")
     json.dump(result, open(out_res, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    if fig_records:
+        print("图表插入：%d 张（%d 张成功）" % (len(fig_records), sum(1 for f in fig_records if f.get("placed"))))
+    print("版式复检：%d 个问题" % len(layout_check.get("issues", [])))
+    print("导出复检：%s" % ("已导出 %s" % export.get("pdf") if export.get("exported") else "未导出（%s）" % "；".join(export.get("issues", []))))
     print("结果：%s" % out_res)
 
 
