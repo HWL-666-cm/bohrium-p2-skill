@@ -339,11 +339,34 @@ def main():
     with open(export_path, "w", encoding="utf-8") as f:
         json.dump(export, f, ensure_ascii=False, indent=2)
 
+    # 自动回读核对并落盘 issues.json（避免流程漏步导致 verification_report.pass 永远为 false）
+    issues_path = os.path.join(args.out, "issues.json")
+    verified = False
+    try:
+        import subprocess
+        import sys as _sys
+        here = os.path.dirname(os.path.abspath(__file__))
+        r = subprocess.run([_sys.executable, os.path.join(here, "verify_figure.py"),
+                            "--svg", out_svg, "--map", os.path.join(args.out, "element_map.json"),
+                            "--out", issues_path],
+                           capture_output=True, timeout=120)
+        verified = os.path.exists(issues_path)
+    except Exception as ex:
+        print("[WARN] 自动回读核对失败：%s" % ex)
+    if not verified:
+        # 兜底：如实记录"核对未执行"，不伪造 pass
+        with open(issues_path, "w", encoding="utf-8") as f:
+            json.dump({"issues": [{"sev": "warn", "code": "verify_not_run",
+                                   "detail": "自动回读核对未执行，pass 无法确认"}],
+                       "summary": {"n_errors": 0, "n_warnings": 1, "pass": False}},
+                      f, ensure_ascii=False, indent=2)
+
     print("已生成：")
     print(f"  SVG: {out_svg}")
     print(f"  PDF: {out_pdf}")
     print(f"  PNG: {out_png}")
     print(f"  element_map: {len(elmap)} 个元素")
+    print(f"  issues(回读核对): {issues_path}")
     print(f"  导出测量: {json.dumps(export, ensure_ascii=False)}")
 
 

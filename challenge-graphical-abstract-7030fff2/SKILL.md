@@ -13,8 +13,8 @@ description: 面向「图形摘要」任务的 Agent Skill：依据研究材料�
 1. **先落盘**：运行 `python /skills/weekly-skill/scripts/init_result.py --case-id <回填> --out /app/output/result.json`。
 2. **读真实输入**：打开 `/input/case.json` 与材料。若 case.json 有 `output_contract`，`result.json` 逐字保留其字段键名并回填 `case_id`。
 3. **抽取四要素**：从材料抽「问题、方法、结果、结论」四个面板的内容，每个实体/关系带 `source`（`file` + `locator` + `quote` 逐字引文）。逐字引文是硬门槛——引不出来就标不确定，不编造。
-4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_figure.py --spec /app/work/spec.json --out /app/output`。
-5. **回读核对（核心得分点）**：运行 `python /skills/weekly-skill/scripts/verify_figure.py --svg /app/output/graphical_abstract.svg --map /app/output/element_map.json --sources /app/work/sources.json --out /app/output/issues.json`。检查箭头几何方向、实体覆盖、逐字引文、画布边界、字体。`issues.json` 里 `n_errors` 必须为 0，否则修复后重跑。
+4. **一键构建**：写 `/app/work/spec.json`，运行 `python /skills/weekly-skill/scripts/build_figure.py --spec /app/work/spec.json --out /app/output`。该脚本一次产出 SVG/PDF/PNG、`element_map.json`、`export_report.json`，并**自动运行回读核对**写出 `issues.json`（无需另跑，避免流程漏步）。
+5. **回读核对（核心得分点）**：脚本已自动生成 `/app/output/issues.json`；如需带源材料逐字核对，可再手动运行 `python /skills/weekly-skill/scripts/verify_figure.py --svg /app/output/graphical_abstract.svg --map /app/output/element_map.json --sources /app/work/sources.json --out /app/output/issues.json`。检查箭头几何方向、实体覆盖、逐字引文、画布边界、字体。`issues.json` 里 `n_errors` 必须为 0，否则修复后重跑。
 6. **完成 result.json**：运行 `python /skills/weekly-skill/scripts/finalize_result.py --spec /app/work/spec.json --export /app/output/export_report.json --issues /app/output/issues.json --out /app/output/result.json`。
 7. **自检**：运行 `python /skills/weekly-skill/scripts/verify_result.py /app/output/result.json`。
 
