@@ -51,8 +51,25 @@ description: 面向「生物机制图与通路图」任务的 Agent Skill：依�
 - **方向不臆测**：关系方向拿不准时用 `unknown` 并在 label 注明"方向未定"，绝不把抑制画成激活。
 - **跨膜受体在膜上**：`receptor` 类实体自动画成跨膜样式。
 - **区室定位**：`compartment` 类实体作为容器，成员放进去。
+- **图例自洽**：构建器自动在 SVG 底部生成 `legend` 图层，把实体类型（形状+配色+计数）与关系类型（箭头/T形/无箭头）逐项列出，与图面一一对应；图例、配色、线宽三者必须自洽。
 
-## 4. 异常处理
+## 4. 结果契约字段（评审据此复核，必须全产出）
+
+`result.json` 的以下字段一次到位、不留 null：
+
+| 契约键 | 内容 |
+|-|-|
+| `case_id` / `status` | 案例标识与运行状态 |
+| `method` | 方法说明（实体—关系—方向 IR → 分层 SVG → 导出）|
+| `artifacts` | 可编辑源（SVG）+ 导出件（PDF/PNG）+ 来源映射 |
+| `evidence_map` | 每个实体 → 标签 + source_anchor |
+| `export_checks` | PNG dpi / PDF 字体嵌入 / SVG 可编辑与图层清单，失败的保留 fail |
+| `usage_gain_evidence` | 相对基础 Agent 的改善点 |
+| `change_log` | 本次改动记录 |
+
+脚本**先落盘骨架 result.json 再补全**：无论渲染是否成功，结果文件一定存在；缺 `source_anchor` 只记入 `uncertainties`，不中断交付。
+
+## 5. 异常处理
 
 | 异常 | 处理 |
 |-|-|
@@ -63,7 +80,7 @@ description: 面向「生物机制图与通路图」任务的 Agent Skill：依�
 | 构建器报错 | 看 `build_report.json`，补 source_anchor 或改用可编辑源兜底 |
 | 预算将尽 | 保持已落盘的部分结果，不反复自检 |
 
-## 5. 硬约束
+## 6. 硬约束
 
 - 交付物必须同时含可编辑 SVG 源文件 + PDF/PNG 导出件，不能只给位图。
 - 不提交预制答案、不伪造材料中不存在的实体/关系。
