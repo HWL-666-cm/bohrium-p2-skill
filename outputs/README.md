@@ -1,41 +1,40 @@
-# 学术 PPT 模板与格式适配 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
+# 学术汇报内容组织 Skill（玻尔高校挑战赛 · 地大分站赛 · 第二期）
 
-第九题「学术 PPT 模板与格式适配」参赛作品。
+第六题「学术汇报内容组织」参赛作品。
 
 ## 这个 Skill 是什么
 
-加载组织方给的 .pptx/.potx 模板，用它的母版、版式与占位符装论文内容——主题字体、主题色、页脚、页码自然继承。每页记录用了哪个版式、哪些占位符，作为"模板真实套用"的可查证据。
+把一篇论文或研究材料组织成一份能直接上台讲、每页一个主张、主线清晰、问答有备的学术汇报，交付可编辑的幻灯片源文件。
 
-## 怎么用
-
-```bash
-# 1. 先看模板有哪些版式和占位符
-python scripts/build_from_template.py --template 模板.pptx --inspect
-# 2. 写 plan.json（layout 填真实版式名）
-# 3. 在模板上生成
-python scripts/build_from_template.py --template 模板.pptx --plan plan.json --out output --name deck
-```
-
-依赖：Python 3 + python-pptx。
-
-## 做得对的关键（对应题面六要素）
-
-- **真套模板**：加载模板、清示例页但保留母版/版式，每页按指定版式新建。
-- **继承可查**：`result.json` 的 `template_evidence` 记录每页版式名+序号+填充的占位符。
-- **图表引用**：`figures` 按容器**等比缩放插入，绝不拉伸**；`figure_placement` 记录原始像素/放置尺寸/`aspect_preserved`。
-- **版式复检**：`layout_check` 逐页查元素出界与文字溢出。
-- **导出渲染**：用 LibreOffice 导出 PDF 并记录字体/图片问题；无渲染器时如实记录。
-- **每页带论文定位**（`source`）；溢出靠减字数，不靠压小字号。
+核心：**不是把论文目录搬进 PPT，而是按「问题→方法→结果→结论」主线，一页一个主张，结论强度与证据匹配。**
 
 ## 文件结构
 
 | 路径 | 作用 |
 |-|-|
-| `SKILL.md` | Skill 主体 |
-| `scripts/build_from_template.py` | 模板套用 + 继承证据 + 溢出检查 |
-| `examples/plan_example.json` | 最小调用示例（标注为示例） |
+| `SKILL.md` | Skill 主体（组织规则） |
+| `scripts/build_deck.py` | 把 talk_plan.json 生成可编辑 PPTX |
+| `examples/talk_plan_example.json` | 最小调用示例（标注为示例） |
+
+## 怎么用
+
+```bash
+# 1. 读材料，写 talk_plan.json（按 SKILL.md 第 2 步）
+# 2. 生成可编辑 PPTX
+python scripts/build_deck.py --plan talk_plan.json --out output/ --name talk
+```
+
+依赖：Python 3 + python-pptx（生成 .pptx；缺 python-pptx 时降级为 slides.md 并告警）。
+产物：`talk.pptx`（可编辑、可播放、含每页讲解备注 + 末尾证据映射页）。
+
+## 交付标准（对应评分）
+
+- **汇报目标可检查**、**听众定位**明确、**叙事顺序**有起承转合。
+- **一页一个主张**，结论强度与证据匹配。
+- **问答预案**：预判追问 + 口径一致的回答。
+- 可编辑幻灯片源文件，不是 markdown 大纲。
 
 ## 适用与不适用
 
-适用：在既定模板里做学术汇报、母版版式继承、版式约束与一致性。
-不适用：论文正文写作、数据图表数值计算、原创模板设计。
+适用：答辩、组会、学术会议汇报的组织与生成。
+不适用：论文正文写作、数据图表数值计算、海报版式设计。
