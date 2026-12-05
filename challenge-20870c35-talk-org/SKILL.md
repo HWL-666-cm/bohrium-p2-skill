@@ -58,7 +58,10 @@ description: 面向「学术汇报内容组织」任务的 Agent Skill：把一�
 - 结论强度必须和证据匹配：有文献支持写 strong，单次实验写 moderate，推测写 weak。
 
 ### 第 5 步：生成可编辑 PPT（交给脚本）
-运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk`，生成**可编辑的 .pptx 演示文件**（每页主张 + 证据 + 证据强度 + 讲解备注写进备注栏，末尾加证据映射页）。这是本题核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk [--template /input/<模板>.pptx]`，生成**可编辑的 .pptx 演示文件**（每页主张 + 证据 + 证据强度 + 讲解备注写进备注栏，末尾加问答预案页与证据映射页），并**导出 PDF** 复检。这是本题核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
+
+- `--template` 可选：给定模板时用其母版/版式（继承主题字体与配色），覆盖题面六方面的「模板约束」；不给则用默认母版并在结果里如实标注。
+- 脚本自动**导出 PDF**（覆盖六方面的「导出渲染」）；环境无渲染器时如实记入 `exceptions`，不阻断。
 
 ### 第 6 步：问答准备
 在最后一页或备注里写 3-5 个预判追问，每个附一句口径一致的回答，指向能支撑回答的页面。
@@ -72,7 +75,9 @@ description: 面向「学术汇报内容组织」任务的 Agent Skill：把一�
 | `page_evidence_map` | 每页主张 → 证据与强度（每页可回溯到材料位置）|
 | `narrative_map` | 每页的叙事角色（背景/问题/方法/结果/结论）|
 | `qa_preparation` | 问答预案：追问、回答要点、可引用页 |
-| `compliance_checks` | 逐项合规（目标/听众/时长页数/叙事顺序/一页一主张/问答/可编辑源），失败保留 fail |
+| `compliance_checks` | 逐项合规（目标/听众/时长页数/叙事顺序/一页一主张/问答/问答闭环/可编辑源/导出渲染/模板约束），失败保留 fail |
+| `export_artifact` | 可编辑源（pptx）+ 导出 PDF 与是否渲染成功 |
+| `usage_gain_evidence` | 使用增益对照证据（baseline vs skill、公平对照条件、可核验记录）|
 | `export_artifact` | 可编辑源（pptx）与是否渲染成功 |
 | `render_and_version_log` | 本次生成记录：页数、问答条数、是否成功 |
 | `exceptions` | 异常与组织告警（缺问答、页数时长不匹配、叙事乱序）|
