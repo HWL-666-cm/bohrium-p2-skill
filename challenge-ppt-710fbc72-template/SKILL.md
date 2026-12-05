@@ -47,6 +47,20 @@ python /skills/weekly-skill/scripts/build_from_template.py --template /input/<�
 - `export`：是否成功导出 PDF、渲染器、字体/图片问题（无渲染器时如实记录）；
 - `overflow_warnings`：可能溢出的页，**超了要减字数，不许压小字号硬塞**。
 
+**结果契约字段**（题面点名的结果可核验性，脚本自动产出、不留 null）：
+
+| 契约键 | 内容 |
+|-|-|
+| `slide_outline` | 逐页大纲：页号、主张、要点、版式、论文定位 |
+| `page_evidence_map` | 页级证据：每页版式名、填充的占位符、图（含是否等比）、来源 |
+| `content_map` | 每页文字 → 论文定位 |
+| `compliance_checks` | 逐项合规（模板继承/母版保留/图片等比/溢出/边界/导出渲染/中文字体），失败保留 fail、工具缺失记 unavailable |
+| `export_artifact` | 可编辑源（pptx）+ 导出件（PDF）与是否渲染成功 |
+| `render_and_version_log` | 本次渲染记录：模板、页数、图数、渲染器 |
+| `exceptions` | 异常与不确定项（模板打不开/缺失、无渲染器、溢出），逐条 kind/item/detail/resolution |
+
+脚本**先落盘骨架 result.json 再补全**：无论渲染成败，结果文件一定存在；模板打不开时降级为默认母版并记入 `exceptions`，不中断交付。
+
 ## 2. 硬规则（决定「结果正确性」）
 
 - **不新建默认模板**：一切在给定模板的母版/版式上做。
