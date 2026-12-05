@@ -64,7 +64,27 @@ description: 面向「论文转学术 PPT」任务的 Agent Skill：把一篇论
 - 主结论放正文，支撑细节放讲解备注。
 
 ### 第 5 步：生成可编辑 PPT（交给脚本）
-运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --out /app/output --name talk`，生成**可编辑的 .pptx 演示文件**（每页标题、要点、图表引用、讲解备注写进备注栏，末尾加证据映射页）。这是本题的核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/deck_plan.json --out /app/output --name talk [--template /input/<模板>.pptx]`，生成**可编辑的 .pptx 演示文件**（每页标题、要点、图表引用、讲解备注写进备注栏，末尾加证据映射页与问答预案页），并**导出 PDF** 复检。这是本题的核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
+
+- `--template` 可选：给定模板时用其母版/版式（继承主题字体与配色），覆盖题面方向⑤「模板约束与版面适配」；不给则用默认母版并如实标注。
+- 脚本自动**导出 PDF**（方向⑥「导出渲染与可编辑性」）；无渲染器时记入 `exceptions`，不阻断。
+- 脚本自动做**版面溢出粗检**与**备注重复检测**（方向④⑤），结果写入 `compliance_checks` / `exceptions`。
+
+**结果契约字段**（评审据此逐页复核）：
+
+| 契约键 | 内容 |
+|-|-|
+| `slide_outline` | 逐页大纲：页号、主张、要点、备注 |
+| `page_evidence_map` | 每页 → 论文来源定位 |
+| `figure_map` | 每张图：页号、编号、类型（data/schematic）、图注、单位、来源 |
+| `notes_check` | 每页是否有讲解备注 |
+| `compliance_checks` | 逐项合规（主张/图表引用/备注不重复/版面溢出/模板约束/导出渲染/可编辑源）|
+| `export_artifact` | 可编辑源（pptx）+ 导出 PDF 与是否渲染成功 |
+| `usage_gain_evidence` | 使用增益对照证据（baseline vs skill、公平对照条件、可核验记录）|
+| `render_and_version_log` | 本次生成记录 |
+| `exceptions` | 溢出/备注重复/无渲染器/渲染失败等异常 |
+
+脚本**先落盘骨架 result.json 再补全**；warning 不改退出码（不会因警告被判运行失败）。
 
 ### 第 6 步：讲解备注（与页面分离）
 每页生成与页面**对应但不重复页面文字**的备注：说明过渡句、强调点、被追问时的补充证据。
