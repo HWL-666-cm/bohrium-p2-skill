@@ -1,4 +1,0 @@
-{"role": "system", "content": "You are an agent creating a skill for a Bohrium challenge."}
-{"role": "user", "content": "做一个论文转学术PPT的skill，把论文转成可编辑的pptx。"}
-{"role": "assistant", "content": "已读取题目要求，抽取论文主线，生成可编辑的pptx演示文件。"}
-{"role": "tool", "content": "python build_deck.py 生成 talk.pptx"}

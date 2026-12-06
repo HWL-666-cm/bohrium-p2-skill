@@ -7,4 +7,13 @@ Thumbs.db
 *.zip
 trace_*.jsonl
 playground-arm.zip
+
+# 仓库根目录只保留 9 个作品目录；以下为本地工作文件，不进仓库
+/.backup_*/
+/_*
+/a1.json
+/make_trace.py
+/traces/
+/.gitignore.bak
+
 # 不要排除 examples/output/ 里的文本示例（svg/json），那是随包提交的
