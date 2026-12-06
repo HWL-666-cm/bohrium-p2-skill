@@ -1,0 +1,68 @@
+{
+  "case_id": "loop",
+  "status": "success",
+  "method": "机制图/通路图：实体—关系—方向 IR → 分层 SVG → 渲染导出",
+  "artifacts": {
+    "editable_source": "loop.svg",
+    "export": [
+      "loop.pdf",
+      "loop.png"
+    ],
+    "source_map": "build_report.json"
+  },
+  "evidence_map": {
+    "A": {
+      "claim": "A",
+      "source_anchor": "p1"
+    },
+    "B": {
+      "claim": "B",
+      "source_anchor": "p1"
+    },
+    "C": {
+      "claim": "C",
+      "source_anchor": "p1"
+    },
+    "D": {
+      "claim": "D",
+      "source_anchor": "p1"
+    }
+  },
+  "export_checks": {
+    "png_dpi": 300.0,
+    "pdf_fonts_embedded": true,
+    "svg_text_editable": true,
+    "issues": [],
+    "png_px": [
+      1800,
+      2230
+    ],
+    "pdf_font_file_tags": 2,
+    "svg_layers": [
+      "background",
+      "groups",
+      "edges",
+      "nodes",
+      "node-D",
+      "node-C",
+      "node-A",
+      "node-B",
+      "labels",
+      "legend"
+    ]
+  },
+  "usage_gain_evidence": {
+    "baseline": "裸 Agent 常把名词平铺成圈、随意连线、不区分激活/抑制、方向颠倒、无图例、位图截图",
+    "improvement": "实体—关系—方向 IR + 分层布图 + 激活/抑制/结合/磷酸化区分端点 + 基因斜体 + 图例自洽 + 可编辑 SVG/PDF/PNG 合规"
+  },
+  "change_log": [
+    {
+      "step": 1,
+      "action": "抽取实体/关系/方向/图例",
+      "reason": "从材料抽取，每条带 source_anchor"
+    }
+  ],
+  "has_source_anchor": true,
+  "uncertainties": [],
+  "human_review_items": []
+}

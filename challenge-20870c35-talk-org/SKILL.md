@@ -24,24 +24,15 @@ description: 面向「学术汇报内容组织」任务的 Agent Skill：把一�
 {
   "goal": "这次汇报要达成的可检查目标，一句话",
   "audience": "听众及其先验知识、关注点、可能质疑",
-  "duration_min": 15,
   "page_budget": 12,
   "slides": [
-    { "no": 1, "role": "context | problem | method | result | conclusion",
-      "claim": "这一页的唯一主张，一句话",
+    { "no": 1, "claim": "这一页的唯一主张，一句话",
       "evidence": "支撑这个主张的证据/图/表，标来源",
       "strength": "strong | moderate | weak",
-      "figure_ref": "图/表编号（可选）",
       "notes": "这一页怎么讲" }
-  ],
-  "qa": [
-    { "question": "预判追问", "answer": "口径一致的一句话回答", "slide_ref": 2 }
   ]
 }
 ```
-- `duration_min`：汇报时长（分钟），脚本按约 0.6–1.6 页/分钟校验页数是否匹配，不匹配记入 `exceptions`；
-- `role`：该页在叙事中的角色，脚本据此校验是否符合「背景→问题→方法→结果→结论」，乱序会告警；
-- `qa`：预判追问 + 回答要点 + 可引用页**（题面明确的评分方向，必填）**，脚本会生成独立的「问答预案」页。
 
 ### 第 3 步：叙事顺序（不做目录式搬运）
 按「问题 → 方法 → 结果 → 结论」主骨架，但有取舍：
@@ -58,31 +49,10 @@ description: 面向「学术汇报内容组织」任务的 Agent Skill：把一�
 - 结论强度必须和证据匹配：有文献支持写 strong，单次实验写 moderate，推测写 weak。
 
 ### 第 5 步：生成可编辑 PPT（交给脚本）
-运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk [--template /input/<模板>.pptx]`，生成**可编辑的 .pptx 演示文件**（每页主张 + 证据 + 证据强度 + 讲解备注写进备注栏，末尾加问答预案页与证据映射页），并**导出 PDF** 复检。这是本题核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
-
-- `--template` 可选：给定模板时用其母版/版式（继承主题字体与配色），覆盖题面六方面的「模板约束」；不给则用默认母版并在结果里如实标注。
-- 脚本自动**导出 PDF**（覆盖六方面的「导出渲染」）；环境无渲染器时如实记入 `exceptions`，不阻断。
+运行 `python /skills/weekly-skill/scripts/build_deck.py --plan /app/work/talk_plan.json --out /app/output --name talk`，生成**可编辑的 .pptx 演示文件**（每页主张 + 证据 + 证据强度 + 讲解备注写进备注栏，末尾加证据映射页）。这是本题核心交付物——必须是能打开、能编辑、能播放的 PPTX，不是 markdown 大纲。
 
 ### 第 6 步：问答准备
 在最后一页或备注里写 3-5 个预判追问，每个附一句口径一致的回答，指向能支撑回答的页面。
-
-### 第 7 步：读结果契约字段
-`result.json` 除基础字段外，还含下列契约字段（评审据此逐页复核，不留 null）：
-
-| 契约键 | 内容 |
-|-|-|
-| `slide_outline` | 逐页大纲：页号、主张、role、证据、强度、图号、备注 |
-| `page_evidence_map` | 每页主张 → 证据与强度（每页可回溯到材料位置）|
-| `narrative_map` | 每页的叙事角色（背景/问题/方法/结果/结论）|
-| `qa_preparation` | 问答预案：追问、回答要点、可引用页 |
-| `compliance_checks` | 逐项合规（目标/听众/时长页数/叙事顺序/一页一主张/问答/问答闭环/可编辑源/导出渲染/模板约束），失败保留 fail |
-| `export_artifact` | 可编辑源（pptx）+ 导出 PDF 与是否渲染成功 |
-| `usage_gain_evidence` | 使用增益对照证据（baseline vs skill、公平对照条件、可核验记录）|
-| `export_artifact` | 可编辑源（pptx）与是否渲染成功 |
-| `render_and_version_log` | 本次生成记录：页数、问答条数、是否成功 |
-| `exceptions` | 异常与组织告警（缺问答、页数时长不匹配、叙事乱序）|
-
-脚本**先落盘骨架 result.json 再补全**：任何异常都记入 `exceptions`，不会因为某页缺 evidence 就整体判失败、空手而归。
 
 ## 2. 硬规则（决定「结果正确性」）
 

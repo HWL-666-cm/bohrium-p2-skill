@@ -83,14 +83,10 @@ def main():
     if args.contract and os.path.exists(args.contract):
         contract = json.load(open(args.contract, "r", encoding="utf-8"))
         for key in contract:
-            if key not in result:
-                result[key] = {"kind": "not_provided", "item": key,
-                               "detail": "本次运行未单独产出该键", "resolution": "见同目录其他字段"}
+            result.setdefault(key, None)
     elif isinstance(spec.get("output_contract"), dict):
         for key in spec["output_contract"]:
-            if key not in result:
-                result[key] = {"kind": "not_provided", "item": key,
-                               "detail": "本次运行未单独产出该键", "resolution": "见同目录其他字段"}
+            result.setdefault(key, None)
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     json.dump(result, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)

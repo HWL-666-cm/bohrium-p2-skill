@@ -1,0 +1,10 @@
+{"case_id":"loop","title":"反馈环测试","elements":[
+{"id":"A","label":"A","kind":"protein","source_anchor":"p1"},
+{"id":"B","label":"B","kind":"protein","source_anchor":"p1"},
+{"id":"C","label":"C","kind":"protein","source_anchor":"p1"},
+{"id":"D","label":"D","kind":"protein","source_anchor":"p1"}],
+"relations":[
+{"from":"A","to":"B","type":"activate","source_anchor":"p1"},
+{"from":"B","to":"C","type":"activate","source_anchor":"p1"},
+{"from":"C","to":"A","type":"inhibit","source_anchor":"p1"}],
+"uncertainties":[],"human_review_items":[],"change_log":[]}

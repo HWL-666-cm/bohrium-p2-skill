@@ -1,0 +1,142 @@
+{
+  "case_id": "demo",
+  "status": "partial",
+  "summary": "生成可编辑科研关系示意图，含 6 个实体、5 条关系。",
+  "outputs": {
+    "editable_source": "schematic.svg",
+    "exports": [
+      "schematic.pdf",
+      "schematic.png"
+    ],
+    "provenance": "provenance.json"
+  },
+  "entities": [
+    {
+      "id": "rtk",
+      "label": "受体酪氨酸激酶 RTK",
+      "type": "receptor",
+      "source_ref": "示例材料·第1段",
+      "quote": "受体酪氨酸激酶 RTK 位于细胞膜上"
+    },
+    {
+      "id": "ras",
+      "label": "Ras",
+      "type": "small_molecule",
+      "source_ref": "示例材料·第2段",
+      "quote": "RTK 激活 Ras"
+    },
+    {
+      "id": "raf",
+      "label": "Raf",
+      "type": "kinase",
+      "source_ref": "示例材料·第2段",
+      "quote": "Ras 激活 Raf"
+    },
+    {
+      "id": "mek",
+      "label": "MEK",
+      "type": "kinase",
+      "source_ref": "示例材料·第2段",
+      "quote": "Raf 磷酸化 MEK"
+    },
+    {
+      "id": "erk",
+      "label": "ERK",
+      "type": "kinase",
+      "source_ref": "示例材料·第3段",
+      "quote": "MEK 磷酸化 ERK"
+    },
+    {
+      "id": "tf",
+      "label": "转录因子",
+      "type": "tf",
+      "source_ref": "示例材料·第3段",
+      "quote": "ERK 进入细胞核激活转录因子"
+    }
+  ],
+  "relations": [
+    {
+      "id": "r1",
+      "from": "rtk",
+      "to": "ras",
+      "type": "activation",
+      "source_ref": "示例材料·第2段",
+      "quote": "RTK 激活 Ras"
+    },
+    {
+      "id": "r2",
+      "from": "ras",
+      "to": "raf",
+      "type": "activation",
+      "source_ref": "示例材料·第2段",
+      "quote": "Ras 激活 Raf"
+    },
+    {
+      "id": "r3",
+      "from": "raf",
+      "to": "mek",
+      "type": "phosphorylation",
+      "source_ref": "示例材料·第2段",
+      "quote": "Raf 磷酸化 MEK"
+    },
+    {
+      "id": "r4",
+      "from": "mek",
+      "to": "erk",
+      "type": "phosphorylation",
+      "source_ref": "示例材料·第3段",
+      "quote": "MEK 磷酸化 ERK"
+    },
+    {
+      "id": "r5",
+      "from": "erk",
+      "to": "tf",
+      "type": "activation",
+      "source_ref": "示例材料·第3段",
+      "quote": "ERK 进入细胞核激活转录因子"
+    }
+  ],
+  "sources": [],
+  "panel_label": "a",
+  "gate": {
+    "errors": 0,
+    "warnings": 1,
+    "passed": true
+  },
+  "export_check": {
+    "png_dpi": 300.99,
+    "pdf_fonts_embedded": true,
+    "svg_text_editable": true,
+    "min_stroke": 1.4,
+    "issues": [],
+    "png_px": [
+      6115,
+      783
+    ],
+    "pdf_font_file_tags": 2,
+    "svg_layer_count": 7
+  },
+  "legend": [
+    {
+      "type": "kinase",
+      "count": 3
+    },
+    {
+      "type": "receptor",
+      "count": 1
+    },
+    {
+      "type": "small_molecule",
+      "count": 1
+    },
+    {
+      "type": "tf",
+      "count": 1
+    }
+  ],
+  "uncertainty": "",
+  "change_record": "由 render_schematic.py 确定性渲染生成",
+  "warnings": [
+    "关系 rtk->ras 的 quote 只出现起点实体的简称/片段，建议改用含全名的原句"
+  ]
+}
