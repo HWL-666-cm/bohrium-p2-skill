@@ -1,0 +1,16 @@
+{
+  "runner": "python3 scripts/run_selftest.py",
+  "image_format": "PNG (synthesized at run time with the built-in encoder)",
+  "cases": [
+    {"name": "linear_two_series", "axes": "full box, linear x/y", "series": 2, "tolerance": "max relative error < 0.08"},
+    {"name": "log_y_axis", "axes": "full box, linear x, log10 y [1,1000]", "series": 1, "tolerance": "max relative error < 0.12"},
+    {"name": "bar_l_shape", "axes": "L-shaped (left+bottom only), linear", "series": 2, "tolerance": "max absolute bar error < 0.25"},
+    {"name": "categorical_bar", "axes": "full box, categorical x labels, linear y", "series": 1, "tolerance": "x within 0.2 of category index; y within 0.3"},
+    {"name": "colors_from_pixels", "axes": "full box, linear, series colors absent from meta", "series": 2, "tolerance": "two discovered series with opposite slope signs"}
+  ],
+  "extra_manual_checks": [
+    "ElementTree parse of figure.svg succeeds; no <image> element",
+    "data.csv header is exactly series,x,y",
+    "result.json contains no null values"
+  ]
+}

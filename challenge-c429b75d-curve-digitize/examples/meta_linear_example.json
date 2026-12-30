@@ -1,0 +1,22 @@
+{
+  "title": "Decay and linear trend",
+  "chart_type": "line",
+  "x_axis": {
+    "label": "Time",
+    "unit": "min",
+    "scale": "linear",
+    "range": [0, 10],
+    "ticks": [0, 2, 4, 6, 8, 10]
+  },
+  "y_axis": {
+    "label": "Signal",
+    "unit": "a.u.",
+    "scale": "linear",
+    "range": [0, 100],
+    "ticks": [0, 25, 50, 75, 100]
+  },
+  "series": [
+    {"name": "decay", "color": "#d62728"},
+    {"name": "linear", "color": "#1f77b4"}
+  ]
+}
