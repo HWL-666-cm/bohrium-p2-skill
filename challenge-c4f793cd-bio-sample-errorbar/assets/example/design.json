@@ -1,0 +1,15 @@
+{
+  "columns": {
+    "group": "genotype",
+    "unit": "sample_id",
+    "technical": null,
+    "value": "fluorescence"
+  },
+  "groups": ["WT", "KO"],
+  "paired": false,
+  "error_bar": "SEM",
+  "scale": "linear",
+  "y_label": "Fluorescence (a.u.)",
+  "unit_name": "samples",
+  "width_cm": 6.0
+}

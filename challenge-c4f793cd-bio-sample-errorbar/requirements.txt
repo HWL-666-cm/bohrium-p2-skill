@@ -1,0 +1,2 @@
+# 运行时依赖：make_plot.py 需要 matplotlib 3.5 及以上；其余仅用 Python 标准库。
+matplotlib>=3.5

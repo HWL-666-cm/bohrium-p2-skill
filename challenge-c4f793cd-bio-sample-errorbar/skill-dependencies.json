@@ -1,0 +1,151 @@
+{
+  "schema_version": "1",
+  "capabilities": [
+    "sample-stats",
+    "figure-export",
+    "caption-result"
+  ],
+  "dependencies": [
+    {
+      "id": "python-runtime",
+      "type": "runtime",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": [
+        "sample-stats",
+        "figure-export",
+        "caption-result"
+      ],
+      "checks": [
+        {
+          "id": "python-version",
+          "type": "python",
+          "required": true,
+          "min_version": "3.10"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.python.org/",
+        "official_docs_url": "https://docs.python.org/3/",
+        "download_url": "https://www.python.org/downloads/",
+        "steps": [
+          "Run `python --version` or `python3 --version` and confirm Python 3.10 or newer.",
+          "If missing, download the official installer for your system from https://www.python.org/downloads/ and install it with default options.",
+          "Open a new terminal and run `python scripts/check_environment.py` to confirm python-runtime is ready."
+        ],
+        "verify": "python --version",
+        "security": "Only install from python.org official downloads; do not run third-party scripts or change system security settings.",
+        "verified_at": "2026-12-30",
+        "applies_to_version": "3.10+"
+      },
+      "degradation": [
+        {
+          "capability": "sample-stats",
+          "trigger": "Python 3.10+ is unavailable, or raw.csv / design.json cannot be parsed or lack columns.group / columns.value",
+          "fallback": "Stop statistics and plotting, return a non-zero exit code, and explain the reason on stderr without inventing values",
+          "user_input": "A working Python 3.10+ interpreter, or corrected raw.csv / design.json files",
+          "limitations": "No result.json, figure or caption is produced; statistics are missing",
+          "evidence_label": "已验证",
+          "recovery": "Install Python 3.10+ (see references/setup-guide.md) or fix the input files, then rerun make_plot.py",
+          "stop_condition": "Stop when the runtime is missing or the input lacks required fields; never guess data"
+        },
+        {
+          "capability": "figure-export",
+          "trigger": "Python 3.10+ is unavailable, or matplotlib cannot be imported or fails while rendering",
+          "fallback": "Still write caption.txt and result.json (status=partial, limits record the failure, exit code 1) and skip figure.svg / figure.png",
+          "user_input": "A working Python environment or permission to install matplotlib",
+          "limitations": "figure.svg and figure.png are missing, so the figure deliverable is incomplete",
+          "evidence_label": "已验证",
+          "recovery": "Follow references/setup-guide.md to install matplotlib, then rerun make_plot.py",
+          "stop_condition": "Stop when a figure deliverable is mandatory and matplotlib cannot be installed"
+        },
+        {
+          "capability": "caption-result",
+          "trigger": "Python 3.10+ is unavailable, or design.json omits unit_name / uses unsupported scale or error_bar values",
+          "fallback": "Continue with defaults (unit_name=biological units, scale=linear, error_bar=SEM) and list each fallback in result.json limits",
+          "user_input": "A design.json with explicit unit_name, scale and error_bar fields",
+          "limitations": "Caption and error bars follow default conventions; tell the user how they differ from the original design",
+          "evidence_label": "已验证",
+          "recovery": "Fix design.json and rerun make_plot.py",
+          "stop_condition": "Stop and ask the user when a fallback would contradict an explicit requirement"
+        }
+      ]
+    },
+    {
+      "id": "matplotlib",
+      "type": "local-tool",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": [
+        "figure-export"
+      ],
+      "checks": [
+        {
+          "id": "matplotlib-import",
+          "type": "python",
+          "name": "matplotlib",
+          "required": true,
+          "min_version": "3.5"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://matplotlib.org/",
+        "official_docs_url": "https://matplotlib.org/stable/",
+        "download_url": "https://matplotlib.org/stable/install/index.html",
+        "steps": [
+          "Run `python scripts/check_environment.py` and inspect the matplotlib check.",
+          "If missing, run `python -m pip install \"matplotlib>=3.5\"`.",
+          "Run `python scripts/check_environment.py` again and confirm status is ready."
+        ],
+        "verify": "python -c \"import matplotlib; print(matplotlib.__version__)\"",
+        "security": "Install with pip from the official package index; do not run unknown install scripts.",
+        "verified_at": "2026-12-30",
+        "applies_to_version": "3.5+"
+      },
+      "degradation": [
+        {
+          "capability": "figure-export",
+          "trigger": "matplotlib cannot be imported, is older than 3.5, or raises while rendering",
+          "fallback": "Still write caption.txt and result.json (status=partial, limits record the failure, exit code 1) and skip figure.svg / figure.png",
+          "user_input": "An environment where matplotlib 3.5+ can be installed, or a pre-rendered figure request",
+          "limitations": "figure.svg and figure.png are missing, so the figure deliverable is incomplete",
+          "evidence_label": "已验证",
+          "recovery": "Install matplotlib by following references/setup-guide.md, then rerun make_plot.py",
+          "stop_condition": "Stop when a figure deliverable is mandatory and matplotlib cannot be installed"
+        }
+      ]
+    }
+  ],
+  "functional_degradations": [
+    {
+      "capability": "sample-stats",
+      "trigger": "raw.csv or design.json cannot be parsed, or design.columns lacks group / value, or groups is empty",
+      "fallback": "Stop statistics and plotting, return a non-zero exit code, and explain the reason on stderr without inventing values",
+      "user_input": "Corrected raw.csv or design.json",
+      "limitations": "No result.json, figure or caption is produced; statistics are missing",
+      "evidence_label": "已验证",
+      "recovery": "Fix the input files and rerun `python -X utf8 make_plot.py <raw.csv> <design.json> <output_dir>`",
+      "stop_condition": "Stop when required input fields are missing or unreadable; never guess data"
+    },
+    {
+      "capability": "figure-export",
+      "trigger": "matplotlib cannot be imported or rendering fails",
+      "fallback": "Write caption.txt and result.json (status=partial, limits record the failure, exit code 1) and skip figure.svg / figure.png",
+      "user_input": "A usable Python environment or permission to install matplotlib",
+      "limitations": "figure.svg and figure.png are missing, so the figure deliverable is incomplete",
+      "evidence_label": "已验证",
+      "recovery": "Install matplotlib by following references/setup-guide.md, then rerun the script",
+      "stop_condition": "Stop when a figure deliverable is mandatory and matplotlib cannot be installed"
+    },
+    {
+      "capability": "caption-result",
+      "trigger": "design.json omits unit_name or uses values outside scale={linear,log} / error_bar={SD,SEM,CI95}",
+      "fallback": "Continue with defaults (unit_name=biological units, scale=linear, error_bar=SEM) and list every fallback in result.json limits",
+      "user_input": "A design.json with explicit unit_name, scale and error_bar fields",
+      "limitations": "Caption and error bars follow default conventions; report the difference to the user",
+      "evidence_label": "已验证",
+      "recovery": "Fix design.json and rerun the script",
+      "stop_condition": "Stop and confirm with the user when a fallback contradicts an explicit requirement"
+    }
+  ]
+}

@@ -6,6 +6,7 @@
 
 | 目录 | 赛题 | 状态 |
 |---|---|---|
+| `challenge-c4f793cd-bio-sample-errorbar/` | 生物实验样本计数与误差线 | 已完成 |
 | `challenge-98e5a474-scientific-schematic/` | 科研示意图生成与编辑 | 已完成 |
 
 ## 说明

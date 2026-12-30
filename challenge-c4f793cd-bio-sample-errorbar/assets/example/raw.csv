@@ -1,0 +1,9 @@
+﻿genotype,sample_id,fluorescence
+WT,S1,10.1
+WT,S2,10.4
+WT,S3,9.8
+WT,S4,10.2
+KO,S1,12.3
+KO,S2,12.9
+KO,S3,11.8
+KO,S4,12.5
