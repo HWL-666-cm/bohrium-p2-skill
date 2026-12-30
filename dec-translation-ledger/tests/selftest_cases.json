@@ -1,0 +1,11 @@
+{
+  "suite": "synthetic-selftest",
+  "cases": [
+    {"id": "T01", "name": "账本构建与 pid 稳定性", "expect": "4 段，pid 1..4 唯一"},
+    {"id": "T02", "name": "槽位抽取", "expect": "包含 '800 m'、'(Chen et al., 2019)'、'Figure 2' 等精确原文"},
+    {"id": "T03", "name": "术语锁定回归", "expect": "locked 且 target/forbidden 齐备时 verify 通过"},
+    {"id": "T04", "name": "正向核验", "expect": "占位符守恒、术语与否定保留时 errors=0"},
+    {"id": "T05", "name": "回填与契约", "expect": "result.json 含 case_id 与全部 contract 键、无 null；bilingual.md/glossary.csv 同源"},
+    {"id": "T06", "name": "负向拦截", "expect": "禁用译名、占位符缺失、术语缺失被判 needs_revision"}
+  ]
+}

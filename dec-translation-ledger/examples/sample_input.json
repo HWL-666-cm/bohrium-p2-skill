@@ -1,0 +1,26 @@
+{
+  "case_id": "EXAMPLE-NOT-A-OFFICIAL-CASE",
+  "note": "Synthetic example only; not an official contest case.",
+  "output_contract": {
+    "case_id": "string",
+    "status": "string",
+    "translation": "array",
+    "glossary": "array",
+    "audit_report": "object",
+    "source_map": "object",
+    "task_coverage": "object",
+    "uncertainties": "array",
+    "limitations": "array",
+    "change_log": "array",
+    "extra_field": "string"
+  },
+  "paragraphs": [
+    {"page": 1, "section": "1 Introduction", "kind": "heading", "text": "1 Introduction"},
+    {"page": 1, "section": "1 Introduction", "kind": "para",
+     "text": "The low-visibility procedure (LVP) was not evaluated under heavy rain (Chen et al., 2019). Visibility remained below 800 m in 12 of 40 trials."},
+    {"page": 2, "section": "2 Results", "kind": "para",
+     "text": "Figure 2 shows that the mean delay increased by +12 min (SD 3.4) relative to [3]. These results suggest a possible interaction with runway occupancy."},
+    {"page": 2, "section": "2 Results", "kind": "caption",
+     "text": "Table 1. Summary of LVP trials."}
+  ]
+}

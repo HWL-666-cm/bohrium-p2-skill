@@ -1,0 +1,5 @@
+# Python 3.10+; core pipeline uses only the standard library.
+# Optional PDF backends (install at least one only when handling PDF input):
+#   pip install pymupdf
+#   or: pip install pdfplumber
+# No network access or model API keys are required.
