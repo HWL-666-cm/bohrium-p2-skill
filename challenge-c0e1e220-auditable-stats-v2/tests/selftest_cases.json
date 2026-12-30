@@ -1,0 +1,15 @@
+{
+  "suite": "auditable-statistics-selftest",
+  "cases": [
+    {"id": "S01", "name": "契约字段全齐且无 null"},
+    {"id": "S02", "name": "三张输入表（含 SQLite）全部分析"},
+    {"id": "S03", "name": "SQLite PRAGMA 字段审计"},
+    {"id": "S04", "name": "缺失、IQR 异常、重复行标记不删除"},
+    {"id": "S05", "name": "真实分位数 SVG 图表"},
+    {"id": "S06", "name": "七类情形证据索引"},
+    {"id": "S07", "name": "每项检验绑定中文解读与效应量/CI"},
+    {"id": "S08", "name": "全族 Holm 与 BH-FDR 校正"},
+    {"id": "S09", "name": "结果与报告同源落盘"},
+    {"id": "S10", "name": "两次运行字节级确定性"}
+  ]
+}

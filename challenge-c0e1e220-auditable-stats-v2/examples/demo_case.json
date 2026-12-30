@@ -1,0 +1,18 @@
+{
+  "case_id": "EXAMPLE-NOT-A-OFFICIAL-CASE",
+  "note": "Synthetic example only; not an official contest case.",
+  "output_contract": {
+    "case_id": "string",
+    "status": "string",
+    "cleaning": "object",
+    "descriptive_statistics": "object",
+    "inferential_statistics": "array",
+    "effect_sizes": "array",
+    "charts": "object",
+    "sources": "array",
+    "uncertainty": "array",
+    "code": "object"
+  },
+  "task": "Compare two groups on value and score, report effect sizes, CIs and cleaning evidence.",
+  "units": {"value": "mg/L", "score": "points"}
+}
