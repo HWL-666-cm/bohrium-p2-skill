@@ -1,0 +1,15 @@
+{
+  "_note": "示意输入，仅用于演示接口与调用方式，不代表任何正式测试案例或答案。",
+  "case_id": "demo_only",
+  "task": "比较两组样本某指标的均值差异，并给出效应量、95%置信区间与结论边界。",
+  "output_contract": {
+    "case_id": "输入案例标识",
+    "descriptive_statistics": "各数值列描述统计",
+    "inferential_results": "假设检验、效应量与置信区间",
+    "status": "completed / partial / failed",
+    "sources": "输入文件与 SHA-256",
+    "uncertainty": "前提违背与口径限制",
+    "change_records": "清洗与口径变更留痕"
+  },
+  "data_files": ["demo_measurements.csv"]
+}
