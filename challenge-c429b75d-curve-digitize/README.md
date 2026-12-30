@@ -5,12 +5,13 @@
 ## 快速开始
 
 ```bash
-python3 scripts/digitize.py <image.png|jpg> <meta.json> <output_dir>
+python3 digitize.py <image.png|jpg> <meta.json> <output_dir>
 # 输出：output_dir/data.csv, output_dir/figure.svg, output_dir/result.json
 ```
 
 - 仅依赖 Python 3 标准库；有 Pillow 时会自动用于读取图像。
-- 自测：`python3 scripts/run_selftest.py`（期望 `SELFTEST 5/5 passed`）。
+- 所有运行脚本位于包根目录，与 `SKILL.md` 同级；入口为 `digitize.py`。
+- 自测：`python3 run_selftest.py`（期望 `SELFTEST 5/5 passed`）。
 - `data.csv` 表头固定 `series,x,y`；`figure.svg` 的文本是 `<text>`、数据对象是 `<polyline>`/`<rect>`，不含 `<image>`。
 
 ## meta.json

@@ -10,8 +10,8 @@
 
 ## 好作品
 
-- **入口**：`SKILL.md` 定义边界与流程；唯一运行入口 `scripts/digitize.py <图片> <meta.json> <输出目录>`，输出 `data.csv`、`figure.svg`、`result.json`。
-- **分工**：`scripts/imgio.py` 按 Pillow → 内置纯 Python PNG/JPEG 解码 → 外部解码命令三层取图；`png_codec.py`、`jpeg_codec.py` 为标准库实现（含 baseline JPEG 的 Huffman 解码、反量化与 IDCT）；`meta_norm.py` 把大小写/别名/嵌套/多种颜色写法的 meta 规范化并记录假设；`plot_rules.py` 负责坐标框、刻度、标定、系列颜色分离与逐列采样；`svg_writer.py` 输出可编辑矢量图。
+- **入口**：`SKILL.md` 定义边界与流程；唯一运行入口 `digitize.py <图片> <meta.json> <输出目录>`，输出 `data.csv`、`figure.svg`、`result.json`。所有运行模块均位于包根目录，与 `SKILL.md` 同级，评测器可直接调用。
+- **分工**：`imgio.py` 按 Pillow → 内置纯 Python PNG/JPEG 解码 → 外部解码命令三层取图；`png_codec.py`、`jpeg_codec.py` 为标准库实现（含 baseline JPEG 的 Huffman 解码、反量化与 IDCT）；`meta_norm.py` 把大小写/别名/嵌套/多种颜色写法的 meta 规范化并记录假设；`plot_rules.py` 负责坐标框、刻度、标定、系列颜色分离与逐列采样；`svg_writer.py` 输出可编辑矢量图。
 - **关键判断规则**：
   1. 坐标框：先找暗色低饱和长线（完整框或 L 形轴），找不到时退回非背景色长线（浅灰网格/轴线）；
   2. 标定优先级：meta 自带刻度像素 → 检测刻度短线并与 meta 刻度值最小二乘拟合（要求 R²≥0.999，y 轴强制负斜率）→ 分类刻度转序号 → range 对应框边 → 归一化回退（强制 partial）；
@@ -24,7 +24,7 @@
 
 以下均为实际执行过的验证：
 
-- **合成图端到端自测**（`python3 scripts/run_selftest.py`，5/5 通过）：
+- **合成图端到端自测**（`python3 run_selftest.py`，5/5 通过）：
   - `linear_two_series`：两系列（红/蓝）线性轴，刻度匹配模式 `tick_matched/tick_matched`，最大相对误差 **3.5%**；
   - `log_y_axis`：y 轴 1–1000 对数轴，`log10` 标定，最大相对误差 **3.4%**；
   - `bar_l_shape`：L 形坐标轴（无上/右边框）两系列柱图，柱高最大绝对误差 **0.053**（量程 0–10）；

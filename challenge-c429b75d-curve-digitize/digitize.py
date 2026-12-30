@@ -124,7 +124,7 @@ def write_outputs(outdir, canon, series_out, chart_type, cal_x, cal_y, frame,
         "limitations": limitations,
         "notes": extra_notes,
         "method": {
-            "script": "scripts/digitize.py",
+            "script": "digitize.py",
             "pipeline": ["decode image", "normalize meta", "detect frame", "match ticks", "calibrate axes",
                          "classify series colors", "sample per column", "simplify polyline", "emit CSV + editable SVG"],
             "vector_output": "text elements plus polyline/rect data objects; no raster embedding",

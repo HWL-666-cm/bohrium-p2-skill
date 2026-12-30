@@ -1,7 +1,7 @@
 # 最小示例
 
 ```bash
-python3 scripts/digitize.py examples/line_log.jpg examples/meta_linear_example.json /tmp/out
+python3 digitize.py examples/line_log.jpg examples/meta_linear_example.json /tmp/out
 ```
 
 （示例图片不在提交包内；请用平台提供的测试图片或任意自备的 PNG/JPG 折线图/竖棒图。）

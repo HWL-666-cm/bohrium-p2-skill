@@ -3,7 +3,7 @@
 
 Each case draws a raster chart with known geometry and known data, runs
 digitize.py on it, then checks the recovered CSV and SVG against the truth.
-Run:  python scripts/run_selftest.py [--keep DIR]
+Run:  python run_selftest.py [--keep DIR]
 """
 import csv
 import json

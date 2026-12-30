@@ -1,5 +1,5 @@
 {
-  "runner": "python3 scripts/run_selftest.py",
+  "runner": "python3 run_selftest.py",
   "image_format": "PNG (synthesized at run time with the built-in encoder)",
   "cases": [
     {"name": "linear_two_series", "axes": "full box, linear x/y", "series": 2, "tolerance": "max relative error < 0.08"},

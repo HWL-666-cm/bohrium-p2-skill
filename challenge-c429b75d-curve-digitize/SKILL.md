@@ -14,24 +14,26 @@ description: 从 PNG/JPG 曲线图（折线图/竖棒图）与配套 meta.json �
 
 ## 2. 包内分工
 
+所有运行脚本都直接位于包根目录，与 `SKILL.md` 同级。评测器按 `digitize.py <图片> <meta.json> <输出目录>` 直接调用根目录入口，不需要进入任何子目录，也不需要另写脚本替代。
+
 | 文件 | 作用 |
 |---|---|
-| `scripts/digitize.py` | 唯一入口：`digitize.py <图片> <meta.json> <输出目录>` |
-| `scripts/imgio.py` | 图像读取：Pillow → 内置纯 Python PNG/JPEG 解码 → 外部命令逐层回退 |
-| `scripts/png_codec.py` | 纯标准库 PNG 解码（另提供测试用编码） |
-| `scripts/jpeg_codec.py` | 纯标准库 baseline JPEG 解码（SOF0/SOF1） |
-| `scripts/meta_norm.py` | 容忍别名/嵌套/多种颜色写法的 meta.json 规范化 |
-| `scripts/plot_rules.py` | 坐标框、刻度、标定、系列颜色分离、逐列采样与折线/竖棒提取 |
-| `scripts/svg_writer.py` | 生成可编辑 SVG（坐标轴、刻度文本、图例、曲线/柱） |
-| `scripts/run_selftest.py` | 合成图端到端自测（5 个用例） |
+| `digitize.py` | 唯一入口：`digitize.py <图片> <meta.json> <输出目录>` |
+| `imgio.py` | 图像读取：Pillow → 内置纯 Python PNG/JPEG 解码 → 外部命令逐层回退 |
+| `png_codec.py` | 纯标准库 PNG 解码（另提供测试用编码） |
+| `jpeg_codec.py` | 纯标准库 baseline JPEG 解码（SOF0/SOF1） |
+| `meta_norm.py` | 容忍别名/嵌套/多种颜色写法的 meta.json 规范化 |
+| `plot_rules.py` | 坐标框、刻度、标定、系列颜色分离、逐列采样与折线/竖棒提取 |
+| `svg_writer.py` | 生成可编辑 SVG（坐标轴、刻度文本、图例、曲线/柱） |
+| `run_selftest.py` | 合成图端到端自测（5 个用例） |
 | `references/` | 标定规则、提取规则、输出契约、失败—对策表 |
 | `examples/` | meta 示例与最小运行示例 |
 
 ## 3. 运行步骤
 
 ```bash
-# 1) 直接运行（无需预装任何第三方库）
-python3 scripts/digitize.py <image.png|jpg> <meta.json> <out_dir>
+# 1) 在包根目录直接运行（无需预装任何第三方库）
+python3 digitize.py <image.png|jpg> <meta.json> <out_dir>
 
 # 2) 检查产出
 ls <out_dir>/data.csv <out_dir>/figure.svg <out_dir>/result.json
@@ -43,7 +45,7 @@ python3 -c "import json;d=json.load(open('<out_dir>/result.json'));print(d['stat
 验证自测：
 
 ```bash
-python3 scripts/run_selftest.py          # 期望输出 SELFTEST 5/5 passed
+python3 run_selftest.py          # 期望输出 SELFTEST 5/5 passed
 ```
 
 ## 4. 处理流程与判断规则
